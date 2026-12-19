@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0d1520">
+  <title>Manevre Live · Port Constanța</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d1520'/%3E%3Cpath d='M32 12v34M22 20h20M16 38c2 9 9 14 16 14s14-5 16-14' stroke='%2338bdf8' stroke-width='5' fill='none' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='12' r='4' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">⚓</span>
+      <div>
+        <div class="titlu">Manevre Live</div>
+        <div class="subtitlu">Dispecerat Navrom · Port Constanța</div>
+      </div>
+    </div>
+    <div class="tura" id="tura">—</div>
+    <div class="dreapta">
+      <span class="ceas" id="ceas">--:--</span>
+      <span class="live" id="live" title="Starea conexiunii"><i></i><b id="liveTxt">conectare…</b></span>
+      <span class="mod" id="mod"></span>
+      <button class="btn mic ghost" id="btnLogout" hidden>Ieșire</button>
+    </div>
+  </header>
+
+  <div id="offline" class="offline" hidden></div>
+
+  <main id="app" hidden>
+    <section class="dece" id="dece" aria-live="polite"></section>
+
+    <section class="kpis" id="kpis"></section>
+
+    <section class="bloc">
+      <div class="bloc-cap">
+        <h2>Flota de manevră</h2>
+        <span class="nota-cap" id="capFlota"></span>
+      </div>
+      <div class="flota" id="flota"></div>
+    </section>
+
+    <section class="bloc">
+      <div class="bloc-cap">
+        <h2>Fronturi în așteptare</h2>
+        <button class="btn primar" id="btnNou" hidden>+ Solicitare nouă</button>
+      </div>
+      <div class="coloane">
+        <div class="col" data-cat="ACTIV"><h3><span class="pt activ"></span>Active <em id="nACTIV">0</em></h3><div class="lista" id="lACTIV"></div></div>
+        <div class="col" data-cat="PASIV"><h3><span class="pt pasiv"></span>Pasive <small>(orientativ)</small> <em id="nPASIV">0</em></h3><div class="lista" id="lPASIV"></div></div>
+        <div class="col" data-cat="NEPROG"><h3><span class="pt neprog"></span>Neprogramate <em id="nNEPROG">0</em></h3><div class="lista" id="lNEPROG"></div></div>
+      </div>
+    </section>
+
+    <section class="bloc">
+      <div class="bloc-cap">
+        <h2>Manevre în tura curentă</h2>
+        <span class="nota-cap">Așteptare front = T1−T0 · Manevră = T2−T1 · Timp mort raportare = T3−T2</span>
+      </div>
+      <div class="tabel-wrap"><table class="tabel" id="tabel"></table></div>
+    </section>
+
+    <footer class="subsol" id="subsol"></footer>
+  </main>
+
+  <!-- Autentificare dispecer -->
+  <section id="login" class="login" hidden>
+    <form id="formLogin" class="card-login" autocomplete="on">
+      <div class="logo mare">⚓</div>
+      <h1>Manevre Live</h1>
+      <p class="mut">Autentificare dispecer</p>
+      <label>Utilizator<input name="u" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+      <label>PIN<input name="p" type="password" inputmode="numeric" autocomplete="current-password" required></label>
+      <button class="btn primar lat" type="submit">Intră</button>
+      <p class="eroare" id="loginErr" hidden></p>
+      <p class="mut mic">Conducerea accesează platforma prin linkul de vizualizare primit.</p>
+    </form>
+  </section>
+
+  <dialog id="modal" class="modal">
+    <form method="dialog" id="modalForm" novalidate>
+      <header><h3 id="modalTitlu"></h3><button type="button" class="x" data-close aria-label="Închide">×</button></header>
+      <div class="modal-corp" id="modalCorp"></div>
+      <footer id="modalSubsol"></footer>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
