@@ -521,7 +521,7 @@
 
   function modalSolicitare() {
     const tip0 = S.cfg.tipuri[0];
-    const corp =
+    const corp = panouSituatie() +
       '<label>Categorie front</label>' + segmentCategorii('ACTIV') +
       '<div class="grid2"><label>Dana *<input name="dana" list="dlDana" maxlength="40" required></label>' +
       '<label>Operator<input name="operator" list="dlOp" maxlength="60"></label></div>' +
@@ -570,6 +570,176 @@
     });
     f.querySelectorAll('input[name=categorie]').forEach(function (r) { r.addEventListener('change', sync); });
     sync();
+    legaSituatie(f);
+  }
+
+  /* ---------- Situația dispecer: preluare în formularul de solicitare ---------- */
+
+  async function incarcaSituatie(fortat) {
+    if (!fortat && S.sit && Date.now() - S.sit.primit < 60000) return S.sit;
+    const p = { a: 'sit', s: S.s };
+    if (fortat) p.fresh = '1';
+    const j = await apiGet(p);
+    if (!j.ok) {
+      if (j.cod === 'AUTH') iesire(j.eroare);
+      throw new Error(j.eroare || 'Situația dispecer nu poate fi citită.');
+    }
+    j.primit = Date.now();
+    S.sit = j;
+    return j;
+  }
+
+  function panouSituatie() {
+    return '<details class="sit" open><summary>Preia din Situația dispecer <span class="mut" data-sit-stare>· se încarcă…</span></summary>' +
+      '<div class="sit-bara"><input type="search" data-sit-cauta placeholder="Caută barjă, marfă, dană, poziție…" autocomplete="off">' +
+      '<select data-sit-sect><option value="">Toate secțiunile</option></select>' +
+      '<button type="button" class="btn mic" data-sit-refresh title="Recitește acum din SitManevre">↻</button></div>' +
+      '<div class="sit-lista" data-sit-lista></div>' +
+      '<label data-sit-conv hidden>Convoi din Situație<select data-sit-convsel></select></label>' +
+      '<label data-sit-mp hidden>Macara plutitoare (TTS Operator)<select data-sit-mpsel></select></label>' +
+      '<div class="mut mic" data-sit-ales></div></details>';
+  }
+
+  /**
+   * Câmpurile completate din Situație sunt marcate „auto” și se recalculează la fiecare selecție;
+   * un câmp scris de mână de dispecer nu mai este suprascris.
+   */
+  function legaSituatie(f) {
+    const q = function (sel) { return f.querySelector(sel); };
+    const alese = new Map();
+    const auto = function (el, val) {
+      if (!el) return;
+      if (!el.value || el.dataset.auto === '1') { el.value = val || ''; el.dataset.auto = val ? '1' : ''; }
+    };
+    ['dana', 'marfa', 'barje', 'nota', 'convoiNr'].forEach(function (n) {
+      const el = f.elements[n];
+      if (el) el.addEventListener('input', function () { el.dataset.auto = ''; });
+    });
+    f.elements.tip.addEventListener('change', function (e) {
+      if (e.isTrusted) f.elements.tip.dataset.manual = '1';
+      vizibilitate();
+    });
+
+    function vizibilitate() {
+      const tip = f.elements.tip.value;
+      q('[data-sit-conv]').hidden = tip !== 'FORM_CV' || !S.sit || !S.sit.convoaie.length;
+      q('[data-sit-mp]').hidden = tip !== 'MUT_MP' || !S.sit || !S.sit.macarale.length;
+      q('[data-sit-lista]').hidden = tip === 'MUT_MP';
+      q('.sit-bara').hidden = tip === 'MUT_MP';
+    }
+
+    function lista() {
+      const sit = S.sit;
+      if (!sit) return;
+      const txt = q('[data-sit-cauta]').value.trim().toUpperCase();
+      const sect = q('[data-sit-sect]').value;
+      const rez = [];
+      sit.sectiuni.forEach(function (sc, si) {
+        if (sect && sc.cod !== sect) return;
+        sc.barje.forEach(function (b, bi) {
+          const id = si + ':' + bi;
+          const text = [b.barja, b.cheie, b.info, b.pozitie, b.tipUnitate, b.capace, sc.nume].join(' ').toUpperCase();
+          if (txt && text.indexOf(txt) < 0 && !alese.has(id)) return;
+          rez.push({ id: id, s: sc, b: b });
+        });
+      });
+      rez.sort(function (a, b) { return (alese.has(b.id) ? 1 : 0) - (alese.has(a.id) ? 1 : 0); });
+      const MAX = 80;
+      q('[data-sit-lista]').innerHTML = rez.length ? rez.slice(0, MAX).map(function (x) {
+        const det = [x.b.tipUnitate, x.b.sort, x.b.cantitate, x.b.regim, x.b.client ? 'cl. ' + x.b.client : '',
+          x.b.dana ? 'dana ' + x.b.dana : '', x.b.pozitie, x.b.capace].filter(Boolean).join(' · ');
+        return '<label class="sit-rand" title="' + esc(x.b.info) + '"><input type="checkbox" data-sit-id="' + x.id + '"' + (alese.has(x.id) ? ' checked' : '') + '>' +
+          '<span class="sit-b">' + esc(x.b.barja) + '</span><span class="sit-s">' + esc(x.s.nume) + '</span>' +
+          '<span class="sit-d">' + esc(det || x.b.info) + '</span></label>';
+      }).join('') + (rez.length > MAX ? '<div class="gol">… încă ' + (rez.length - MAX) + ' rezultate — restrânge căutarea.</div>' : '')
+        : '<div class="gol">Nicio barjă găsită.</div>';
+    }
+
+    function aplica() {
+      const v = Array.from(alese.values());
+      auto(f.elements.barje, v.map(function (x) { return x.b.barja; }).join(', '));
+      auto(f.elements.marfa, Array.from(new Set(v.map(function (x) { return x.b.sort; }).filter(Boolean))).join(' / '));
+      const dane = Array.from(new Set(v.map(function (x) { return x.b.dana; }).filter(Boolean)));
+      auto(f.elements.dana, dane.length === 1 ? dane[0] : '');
+      const poz = v.filter(function (x) { return x.b.pozitie; }).map(function (x) { return x.b.barja + ' – ' + x.b.pozitie; });
+      auto(f.elements.nota, poz.length ? 'Poziții: ' + poz.join('; ') : '');
+      if (v.length && f.elements.tip.dataset.manual !== '1') {
+        const ts = v[0].s.tipSugerat;
+        if (ts && ts !== f.elements.tip.value && S.cfg.tipuri.some(function (t) { return t.cod === ts; })) {
+          f.elements.tip.value = ts;
+          f.elements.tip.dispatchEvent(new Event('change'));
+        }
+      }
+      q('[data-sit-ales]').textContent = v.length ? v.length + ' ' + pl(v.length, 'barjă selectată', 'barje selectate') + ' din Situație' : '';
+    }
+
+    function populeaza() {
+      const sit = S.sit;
+      const total = sit.sectiuni.reduce(function (n, x) { return n + x.barje.length; }, 0);
+      q('[data-sit-stare]').textContent = '· citit la ' + hhmm(sit.generat) + ' · ' + total + ' barje';
+      q('[data-sit-sect]').innerHTML = '<option value="">Toate secțiunile</option>' + sit.sectiuni.map(function (x) {
+        return '<option value="' + esc(x.cod) + '">' + esc(x.nume) + ' (' + x.barje.length + ')</option>';
+      }).join('');
+      const conv = sit.convoaie.slice().sort(function (a, b) { return (a.stare === 'DF' ? 0 : 1) - (b.stare === 'DF' ? 0 : 1); });
+      q('[data-sit-convsel]').innerHTML = '<option value="">— alege convoiul —</option>' + conv.map(function (c) {
+        return '<option value="' + sit.convoaie.indexOf(c) + '">Cv. ' + esc(c.nr) + ' · ' + esc(c.impingator) + ' · ' + esc(c.stare || '?') + ' · ' + c.barje.length + ' barje</option>';
+      }).join('');
+      q('[data-sit-mpsel]').innerHTML = '<option value="">— alege macaraua —</option>' + sit.macarale.map(function (m, i) {
+        return '<option value="' + i + '">' + esc(m.nume) + (m.pozitie ? ' · la ' + esc(m.pozitie) : '') + '</option>';
+      }).join('');
+      alese.clear();
+      aplica();
+      lista();
+      vizibilitate();
+    }
+
+    async function citeste(fortat) {
+      q('[data-sit-stare]').textContent = '· se încarcă…';
+      try {
+        await incarcaSituatie(fortat);
+        if (!document.body.contains(f) || !$('modal').open) return;
+        populeaza();
+      } catch (err) {
+        q('[data-sit-stare]').textContent = '· indisponibil';
+        q('[data-sit-lista]').innerHTML = '<div class="gol">' + esc(err.message) + ' Completează formularul manual.</div>';
+      }
+    }
+
+    q('[data-sit-cauta]').addEventListener('input', lista);
+    q('[data-sit-sect]').addEventListener('change', lista);
+    q('[data-sit-refresh]').addEventListener('click', function () { citeste(true); });
+    q('[data-sit-lista]').addEventListener('change', function (e) {
+      const cb = e.target.closest('[data-sit-id]');
+      if (!cb) return;
+      const p = cb.dataset.sitId.split(':');
+      const sc = S.sit.sectiuni[Number(p[0])];
+      if (cb.checked) alese.set(cb.dataset.sitId, { s: sc, b: sc.barje[Number(p[1])] });
+      else alese.delete(cb.dataset.sitId);
+      aplica();
+    });
+    q('[data-sit-convsel]').addEventListener('change', function (e) {
+      const c = S.sit.convoaie[Number(e.target.value)];
+      if (!c || e.target.value === '') return;
+      alese.clear();
+      lista();
+      auto(f.elements.convoiNr, c.nr);
+      auto(f.elements.barje, c.barje.map(function (b) { return b.barja; }).join(', '));
+      auto(f.elements.marfa, Array.from(new Set(c.barje.map(function (b) { return b.sort; }).filter(Boolean))).join(' / '));
+      const poz = c.barje.filter(function (b) { return b.pozitie; }).map(function (b) { return b.barja + ' – ' + b.pozitie; });
+      auto(f.elements.nota, 'Împingător linie: ' + c.impingator + ' · ' + (c.stare === 'F' ? 'format' : c.stare === 'DF' ? 'de format' : (c.stare || 'stare necunoscută')) +
+        (poz.length ? ' · Poziții: ' + poz.join('; ') : ''));
+      q('[data-sit-ales]').textContent = 'Convoiul ' + c.nr + ': ' + c.barje.length + ' barje preluate din Situație';
+    });
+    q('[data-sit-mpsel]').addEventListener('change', function (e) {
+      const m = S.sit.macarale[Number(e.target.value)];
+      if (!m || e.target.value === '') return;
+      auto(f.elements.barje, m.nume);
+      auto(f.elements.nota, m.pozitie ? 'Macara la: ' + m.pozitie : '');
+      q('[data-sit-ales]').textContent = 'Macara preluată: ' + m.nume + ' — completează dana de destinație.';
+    });
+
+    vizibilitate();
+    citeste(false);
   }
 
   /* ---------- T1: pornire ---------- */

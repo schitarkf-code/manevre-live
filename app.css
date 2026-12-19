@@ -170,6 +170,20 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); ou
 textarea { min-height: 64px; resize: vertical; }
 .eroare { color: #fca5a5; font-size: 13px; }
 
+/* ---------- Preluare din Situația dispecer ---------- */
+details.sit { border-style: solid; border-color: rgba(56,189,248,.45); background: rgba(56,189,248,.04); }
+details.sit summary { color: var(--text); font-weight: 600; }
+.sit-bara { display: flex; gap: 6px; }
+.sit-bara input { flex: 1; min-width: 0; }
+.sit-bara select { width: auto; max-width: 48%; }
+.sit-lista { max-height: 260px; overflow-y: auto; display: grid; gap: 4px; align-content: start; }
+.sit-rand { display: grid; grid-template-columns: auto auto 1fr; grid-template-areas: "c b s" "c d d"; gap: 0 8px; align-items: center; padding: 6px 8px; border: 1px solid var(--linie); border-radius: 8px; cursor: pointer; color: var(--text); font-size: 13px; }
+.sit-rand input { grid-area: c; width: auto; }
+.sit-b { grid-area: b; font-weight: 700; }
+.sit-s { grid-area: s; justify-self: end; color: var(--mut); font-size: 11px; text-align: right; }
+.sit-d { grid-area: d; color: var(--mut); font-size: 12px; }
+.sit-rand:has(input:checked) { border-color: var(--accent); background: rgba(56,189,248,.1); }
+
 /* ---------- Modal ---------- */
 .modal { padding: 0; border: 1px solid var(--linie); border-radius: 14px; background: var(--panel); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
 .modal::backdrop { background: rgba(0,0,0,.6); }
@@ -213,4 +227,7 @@ details[open] { display: grid; gap: 10px; }
   .coloane { grid-template-columns: 1fr; }
   .dece .principal { font-size: 16px; }
   .grid2 { grid-template-columns: 1fr; }
+  .sit-bara { flex-wrap: wrap; }
+  .sit-bara input { flex-basis: 100%; }
+  .sit-bara select { flex: 1; max-width: none; }
 }
