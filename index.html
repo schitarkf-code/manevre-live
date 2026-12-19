@@ -25,6 +25,7 @@
       <span class="ceas" id="ceas">--:--</span>
       <span class="live" id="live" title="Starea conexiunii"><i></i><b id="liveTxt">conectare…</b></span>
       <span class="mod" id="mod"></span>
+      <button class="btn mic" id="btnMesaje" hidden>✉ Mesaje</button>
       <button class="btn mic ghost" id="btnLogout" hidden>Ieșire</button>
     </div>
   </header>
@@ -54,6 +55,15 @@
         <div class="col" data-cat="PASIV"><h3><span class="pt pasiv"></span>Pasive <small>(orientativ)</small> <em id="nPASIV">0</em></h3><div class="lista" id="lPASIV"></div></div>
         <div class="col" data-cat="NEPROG"><h3><span class="pt neprog"></span>Neprogramate <em id="nNEPROG">0</em></h3><div class="lista" id="lNEPROG"></div></div>
       </div>
+    </section>
+
+    <section class="bloc" id="blocTerti">
+      <div class="bloc-cap">
+        <h2>Împingătoare terțe</h2>
+        <span class="nota-cap">Toate încercările de închiriere, inclusiv cele refuzate sau fără răspuns</span>
+        <button class="btn" id="btnTert" hidden>+ Solicitare terț</button>
+      </div>
+      <div class="tabel-wrap"><table class="tabel" id="tabelTerti"></table></div>
     </section>
 
     <section class="bloc">

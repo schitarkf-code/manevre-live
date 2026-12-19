@@ -206,6 +206,23 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .legenda { margin: 0; }
 .ora-bloc + p { margin: -6px 0 0; }
 
+/* ---------- Terți și mesaje ---------- */
+.nava.tert { border-style: dashed; border-left-style: solid; background: repeating-linear-gradient(135deg, var(--panel), var(--panel) 12px, #142130 12px, #142130 24px); }
+.alegeri label.tert-opt { border-style: dashed; }
+.actiuni-rand { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabel td.rosu { color: #fca5a5; font-weight: 700; }
+.bifa-simpla { display: flex; flex-direction: row; gap: 8px; align-items: center; color: var(--text); font-size: 14px; }
+.bifa-simpla input { width: auto; }
+.modal.mare { width: min(820px, calc(100vw - 24px)); }
+.grup { display: grid; gap: 12px; }
+.mic-lista { max-height: 170px; }
+.rezultat { display: grid; gap: 8px; border-top: 1px solid var(--linie); padding-top: 12px; }
+.rez-cap { display: flex; gap: 10px; align-items: baseline; justify-content: space-between; margin-top: 4px; }
+.rez-subiect { display: flex; gap: 6px; }
+.rez-subiect input { flex: 1; min-width: 0; }
+.rezultat textarea { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; min-height: 140px; }
+.rezultat > .btn { justify-self: start; }
+
 /* ---------- Modal ---------- */
 .modal { padding: 0; border: 1px solid var(--linie); border-radius: 14px; background: var(--panel); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
 .modal::backdrop { background: rgba(0,0,0,.6); }

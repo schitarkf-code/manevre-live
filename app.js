@@ -60,6 +60,10 @@
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
   function numeNava(id) {
+    if (String(id).indexOf('T:') === 0) {
+      const x = S.snap && (S.snap.terti || []).find(function (y) { return 'T:' + y.id === id; });
+      return x ? 'TERȚ ' + x.firma + (x.nava ? ' – ' + x.nava : '') : 'TERȚ';
+    }
     const n = S.snap && S.snap.nave.find(function (x) { return x.id === id; });
     return n ? n.nume : id;
   }
@@ -219,6 +223,7 @@
     indisp.forEach(function (n) {
       linii.push(n.nume + ' – ' + ST_ET[n.status].toLowerCase() + (n.nota ? ' (' + n.nota + ')' : '') + ', scoasă din capacitatea turei');
     });
+    liniiTerti().forEach(function (l) { linii.push(l); });
     if (coada.length) {
       const v = coada[0];
       const neprog = coada.filter(function (m) { return m.categorie === 'NEPROG'; }).length;
@@ -252,6 +257,7 @@
     randeazaRezumat();
     randeazaFlota();
     randeazaFronturi();
+    randeazaTerti();
     randeazaTabel();
     $('subsol').textContent = 'Versiune date ' + sn.v + ' · orele sunt înregistrate de server · ' +
       (S.mod === 'DISP' ? 'mod dispecer: ' + (S.user ? S.user.nume : '') : 'vizualizare read-only, actualizare automată la ' + (C.POLL_VIEW_SEC || 60) + ' s');
@@ -346,7 +352,7 @@
         '<div class="cap"><div><div class="nume">' + esc(n.nume) + '</div><div class="prop">' + esc(n.tip + (n.proprietar ? ' · ' + n.proprietar : '')) + (n.activTura ? '' : ' · în afara turei') + '</div></div>' +
         '<span class="badge st-' + esc(n.status) + '">' + esc(ST_ET[n.status] || n.status) + '</span></div>' +
         ce + cronHtml + (act ? '<div class="actiuni">' + act + '</div>' : '') + '</article>';
-    }).join('');
+    }).join('') + (S.snap.terti || []).filter(function (x) { return x.status === 'ACCEPTAT' || x.status === 'ACTIV'; }).map(cardTert).join('');
   }
 
   function randeazaFronturi() {
@@ -454,6 +460,7 @@
   let modalSubmit = null;
 
   function deschideModal(titlu, corp, butoane, onSubmit) {
+    $('modal').classList.remove('mare');
     $('modalTitlu').textContent = titlu;
     $('modalCorp').innerHTML = corp;
     $('modalSubsol').innerHTML = butoane.map(function (b, i) {
@@ -1014,6 +1021,9 @@
         const ok = n.status === 'DISPONIBIL';
         return '<label class="' + (ok ? '' : 'dez') + '"><input type="' + (tip.nrNave === 1 ? 'radio' : 'checkbox') + '" name="nava" value="' + esc(n.id) + '"' + (ok ? '' : ' disabled') + '>' +
           '<span><b>' + esc(n.nume) + '</b> <span class="mut">· ' + esc(ST_ET[n.status] || n.status) + '</span></span></label>';
+      }).join('') + (S.snap.terti || []).filter(function (x) { return (x.status === 'ACCEPTAT' || x.status === 'ACTIV') && !manevraActivaTert(x); }).map(function (x) {
+        return '<label class="tert-opt"><input type="' + (tip.nrNave === 1 ? 'radio' : 'checkbox') + '" name="nava" value="T:' + esc(x.id) + '">' +
+          '<span><b>TERȚ ' + esc(numeTert(x)) + '</b> <span class="mut">· ' + esc(TERT_ET[x.status]) + '</span></span></label>';
       }).join('') + '</div>' + blocOra('Ora pornirii (T1)');
     deschideModal('Pornire manevră (T1)', corp, [
       { text: 'Renunță', cls: 'ghost' },
@@ -1139,6 +1149,461 @@
     ]);
   }
 
+  /* ================= Împingătoare terțe ================= */
+
+  const TERT_ET = {
+    SOLICITAT: 'Așteaptă răspuns', ACCEPTAT: 'Confirmat', ACTIV: 'Lucrează', FINALIZAT: 'Eliberat',
+    REFUZAT: 'Refuzat', FARA_RASPUNS: 'Fără răspuns', ANULAT: 'Anulat'
+  };
+  function tert(id) { return (S.snap.terti || []).find(function (x) { return x.id === id; }); }
+  function numeTert(x) { return x.firma + (x.nava ? ' – ' + x.nava : ''); }
+  function manevraActivaTert(x) {
+    const cheie = 'T:' + x.id;
+    return S.snap.manevre.find(function (m) { return m.nave.indexOf(cheie) >= 0 && (m.status === 'IN_CURS' || m.status === 'ACOSTAT'); });
+  }
+  function firme(tip) {
+    return ((S.cfg && S.cfg.mesaje && S.cfg.mesaje.firme) || []).filter(function (f) { return !tip || f.tip === tip; });
+  }
+
+  /** Liniile pentru banda „DE CE?”: încercările din tură. */
+  function liniiTerti() {
+    return (S.snap.terti || []).map(function (x) {
+      const n = numeTert(x);
+      if (x.status === 'REFUZAT') return 'Solicitat ' + n + ' la ' + hhmm(x.tVerbal) + ' – refuzat la ' + hhmm(x.tRaspuns) + (x.motivRefuz ? ': ' + x.motivRefuz : '');
+      if (x.status === 'FARA_RASPUNS') return 'Solicitat ' + n + ' la ' + hhmm(x.tVerbal) + ' – fără răspuns' + (x.motivRefuz ? ' (' + x.motivRefuz + ')' : '');
+      if (x.status === 'SOLICITAT') return 'Solicitat ' + n + ' la ' + hhmm(x.tVerbal) + ' – așteaptă răspuns de ' + durata(acum() - x.tVerbal);
+      if (x.status === 'ACCEPTAT') return 'Terț ' + n + ' confirmat la ' + hhmm(x.tRaspuns) + ', încă nesosit';
+      if (x.status === 'ACTIV') return 'Terț ' + n + ' lucrează din ' + hhmm(x.tStart);
+      return null;
+    }).filter(Boolean);
+  }
+
+  function cardTert(x) {
+    const disp = S.mod === 'DISP';
+    const m = manevraActivaTert(x);
+    const st = x.status === 'ACTIV' ? (m ? (m.status === 'ACOSTAT' ? 'TIMP_MORT' : 'IN_MANEVRA') : 'DISPONIBIL') : 'NEOPERATIV';
+    const t0 = m ? (m.status === 'ACOSTAT' ? m.t2 : m.t1) : (x.tStart || x.tRaspuns);
+    let act = '';
+    if (disp) {
+      if (x.status === 'ACCEPTAT') act = '<button class="btn mic primar" data-act="tertPas" data-pas="START" data-tert="' + esc(x.id) + '">A început (start)</button>';
+      if (x.status === 'ACTIV' && !m) act = '<button class="btn mic mov" data-act="tertPas" data-pas="FINAL" data-tert="' + esc(x.id) + '">Eliberat</button>';
+      if (m && m.status === 'IN_CURS') act = '<button class="btn mic primar" data-act="T2" data-id="' + esc(m.id) + '">Acostat (T2)</button>';
+      if (m && m.status === 'ACOSTAT') act = '<button class="btn mic mov" data-act="T3" data-id="' + esc(m.id) + '">Declarat liber (T3)</button>';
+    }
+    return '<article class="nava tert st-' + st + '" data-nava-card="T:' + esc(x.id) + '" data-status="' + st + '">' +
+      '<div class="cap"><div><div class="nume">' + esc(x.nava || x.firma) + '</div><div class="prop">TERȚ · ' + esc(x.firma) + '</div></div>' +
+      '<span class="badge st-' + st + '">' + esc(m ? (m.status === 'ACOSTAT' ? 'Timp mort' : 'În manevră') : TERT_ET[x.status]) + '</span></div>' +
+      (m ? '<div class="ce"><b>' + esc(m.tipText) + '</b> · ' + esc(traseu(m)) + '</div>' : '<div class="ce mut">' + esc(x.motivSolicitare) + '</div>') +
+      (t0 ? '<div class="cron"><span class="t" data-t0="' + t0 + '"></span><span class="est">' + (x.status === 'ACCEPTAT' ? 'confirmat la ' + hhmm(x.tRaspuns) : 'lucrează din ' + hhmm(x.tStart)) + '</span></div>' : '') +
+      (act ? '<div class="actiuni">' + act + '</div>' : '') + '</article>';
+  }
+
+  function randeazaTerti() {
+    const disp = S.mod === 'DISP';
+    const lista = (S.snap.terti || []).slice().sort(function (a, b) { return b.tVerbal - a.tVerbal; });
+    $('btnTert').hidden = !disp;
+    if (!lista.length) {
+      $('tabelTerti').innerHTML = '<tbody><tr><td class="mut">Nicio solicitare către terți în această tură.</td></tr></tbody>';
+      return;
+    }
+    const cap = '<thead><tr><th>Firma / navă</th><th>De ce</th><th>Cerere</th><th>Scris</th><th>Răspuns</th><th>Status</th><th>Start</th><th>Eliberat</th>' +
+      '<th>Până la răspuns</th><th>Durată lucru</th><th>Motiv refuz / Obs.</th>' + (disp ? '<th></th>' : '') + '</tr></thead>';
+    const corp = lista.map(function (x) {
+      const asteptare = x.tRaspuns && x.tVerbal ? durata(x.tRaspuns - x.tVerbal) : (x.status === 'SOLICITAT' ? '<span data-dur0="' + x.tVerbal + '"></span>' : '—');
+      const lucru = x.tStart ? (x.tFinal ? durata(x.tFinal - x.tStart) : '<span data-dur0="' + x.tStart + '"></span>') : '—';
+      let act = '';
+      if (disp) {
+        const b = function (pas, text, cls) { return '<button class="btn mic ' + (cls || '') + '" data-act="tertPas" data-pas="' + pas + '" data-tert="' + esc(x.id) + '">' + text + '</button>'; };
+        if (x.status === 'SOLICITAT') act = (x.tScris ? '' : b('SCRIS', 'Scris')) + b('ACCEPTAT', 'Acceptat', 'verde') + b('REFUZAT', 'Refuzat', 'rosu') + b('FARA_RASPUNS', 'Fără răspuns') + b('ANULAT', 'Anulez');
+        else if (x.status === 'ACCEPTAT') act = b('START', 'Start', 'primar') + b('ANULAT', 'Anulez');
+        else if (x.status === 'ACTIV') act = b('FINAL', 'Eliberat', 'mov');
+        act += '<button class="btn mic ghost" data-act="tertEdit" data-tert="' + esc(x.id) + '" title="Editează navă / observații">✎</button>';
+      }
+      const rosu = x.status === 'REFUZAT' || x.status === 'FARA_RASPUNS';
+      return '<tr class="' + (x.status === 'ANULAT' ? 'anulat' : '') + '">' +
+        '<td><b>' + esc(x.firma) + '</b>' + (x.nava ? '<br><span class="mut">' + esc(x.nava) + '</span>' : '') + '</td>' +
+        '<td class="wrap">' + esc(x.motivSolicitare) + '</td>' +
+        '<td class="num">' + hhmm(x.tVerbal) + '</td><td class="num">' + hhmm(x.tScris) + '</td><td class="num">' + hhmm(x.tRaspuns) + '</td>' +
+        '<td class="' + (rosu ? 'rosu' : '') + '">' + esc(TERT_ET[x.status] || x.status) + (x.corectat ? ' <span class="corectat">corectat</span>' : '') + '</td>' +
+        '<td class="num">' + hhmm(x.tStart) + '</td><td class="num">' + hhmm(x.tFinal) + '</td>' +
+        '<td class="num">' + asteptare + '</td><td class="num">' + lucru + '</td>' +
+        '<td class="wrap">' + esc([x.motivRefuz, x.obs].filter(Boolean).join(' — ')) + '</td>' +
+        (disp ? '<td><div class="actiuni-rand">' + act + '</div></td>' : '') + '</tr>';
+    }).join('');
+    $('tabelTerti').innerHTML = cap + '<tbody>' + corp + '</tbody>';
+  }
+
+  function modalTertNou(preset) {
+    preset = preset || {};
+    const fi = firme('IMPINGATOR');
+    const coada = S.snap.manevre.filter(function (m) { return m.status === 'SOLICITAT'; });
+    const a = analiza();
+    const corp =
+      '<div class="grid2"><label>Firma *<select name="firma">' + optiuni(fi.map(function (f) { return { v: f.firma, t: f.firma }; }), preset.firma || '', '— alege —') + '</select></label>' +
+      '<label>Navă (dacă se știe)<input name="nava" maxlength="60"></label></div>' +
+      '<label>Pentru manevra<select name="manevraId">' + optiuni(coada.map(function (m) { return { v: m.id, t: m.tipText + ' · ' + traseu(m) + (m.operator ? ' – ' + m.operator : '') }; }), preset.manevraId || '', '— fără legătură directă —') + '</select></label>' +
+      '<label>De ce e nevoie de terț *<input name="motivSolicitare" maxlength="300" value="' + esc(preset.motiv || a.principal) + '"></label>' +
+      blocOra('Ora cererii (verbal / telefon)') +
+      '<label class="bifa-simpla"><input type="checkbox" name="scris"' + (preset.scris ? ' checked' : '') + '> Comanda scrisă a fost trimisă acum</label>' +
+      '<label>Observații (ex. cost estimat)<input name="obs" maxlength="500"></label>' + LEGENDA;
+    deschideModal('Solicitare împingător terț', corp, [
+      { text: 'Renunță', cls: 'ghost' },
+      {
+        text: 'Înregistrează', cls: 'primar', fn: async function (fd) {
+          const f = $('modalForm');
+          if (!fd.get('firma')) throw new Error('Alege firma.');
+          const motiv = String(fd.get('motivSolicitare') || '').trim();
+          if (!motiv) throw new Error('Completează de ce e nevoie de terț.');
+          const ora = citesteOra(f);
+          const d = { firma: fd.get('firma'), nava: fd.get('nava'), manevraId: fd.get('manevraId'), motivSolicitare: motiv, scris: !!fd.get('scris'), obs: fd.get('obs') };
+          if (ora.t) { d.tVerbal = ora.t; if (ora.motivCorectie) d.motivCorectie = ora.motivCorectie; }
+          await actiune('tertNou', d, 'Solicitare către ' + d.firma + ' înregistrată.');
+          inchideModal();
+        }
+      }
+    ]);
+    legaOra($('modalForm'));
+  }
+
+  function modalTertPas(x, pas) {
+    const def = {
+      SCRIS: { titlu: 'Comandă scrisă trimisă', ora: 'Ora trimiterii', buton: 'Salvează', cls: 'primar' },
+      ACCEPTAT: { titlu: 'Terț – a acceptat', ora: 'Ora confirmării', buton: 'Acceptat', cls: 'verde', nava: true },
+      REFUZAT: { titlu: 'Terț – a refuzat', ora: 'Ora refuzului', buton: 'Refuzat', cls: 'rosu', motiv: 'Motivul refuzului *' },
+      FARA_RASPUNS: { titlu: 'Terț – fără răspuns', ora: 'Ora la care am renunțat să așteptăm', buton: 'Fără răspuns', cls: '', motiv: 'Detaliu (opțional)' },
+      START: { titlu: 'Terț – a început lucrul', ora: 'Ora începerii', buton: 'Start', cls: 'primar' },
+      FINAL: { titlu: 'Terț – eliberat', ora: 'Ora eliberării', buton: 'Eliberat', cls: 'mov' },
+      ANULAT: { titlu: 'Anulez solicitarea', ora: 'Ora', buton: 'Anulează', cls: 'rosu', motiv: 'De ce renunțăm *' }
+    }[pas];
+    const corp = '<div class="info"><b>' + esc(numeTert(x)) + '</b> · cerut la ' + hhmm(x.tVerbal) + '<br>' + esc(x.motivSolicitare) + '</div>' +
+      (def.nava ? '<label>Nava trimisă<input name="nava" maxlength="60" value="' + esc(x.nava) + '"></label>' : '') +
+      (def.motiv ? '<label>' + esc(def.motiv) + '<input name="motiv" maxlength="300"></label>' : '') +
+      blocOra(def.ora) + (def.motiv && def.motiv.indexOf('*') >= 0 ? LEGENDA : '');
+    deschideModal(def.titlu, corp, [
+      { text: 'Renunță', cls: 'ghost' },
+      {
+        text: def.buton, cls: def.cls, fn: async function (fd) {
+          const d = Object.assign({ id: x.id, pas: pas, versiune: x.versiune }, citesteOra($('modalForm')));
+          if (def.motiv) {
+            d.motiv = String(fd.get('motiv') || '').trim();
+            if (def.motiv.indexOf('*') >= 0 && !d.motiv) throw new Error('Completează: ' + def.motiv.replace(' *', '') + '.');
+          }
+          if (def.nava) d.nava = fd.get('nava');
+          await actiune('tertPas', d, 'Salvat.');
+          inchideModal();
+        }
+      }
+    ]);
+    legaOra($('modalForm'));
+  }
+
+  function modalTertEdit(x) {
+    const corp = '<div class="info"><b>' + esc(x.firma) + '</b> · ' + esc(TERT_ET[x.status]) + '</div>' +
+      '<label>Navă<input name="Nava" maxlength="60" value="' + esc(x.nava) + '"></label>' +
+      '<label>De ce e nevoie de terț *<input name="Motiv_Solicitare" maxlength="300" value="' + esc(x.motivSolicitare) + '"></label>' +
+      '<label>Observații (ex. cost)<textarea name="Obs" maxlength="500">' + esc(x.obs) + '</textarea></label>' + LEGENDA;
+    deschideModal('Editare solicitare terț', corp, [
+      { text: 'Renunță', cls: 'ghost' },
+      {
+        text: 'Salvează', cls: 'primar', fn: async function (fd) {
+          const c = {};
+          if (String(fd.get('Nava') || '') !== x.nava) c.Nava = fd.get('Nava');
+          if (String(fd.get('Obs') || '') !== x.obs) c.Obs = fd.get('Obs');
+          if (String(fd.get('Motiv_Solicitare') || '') !== x.motivSolicitare) c.Motiv_Solicitare = fd.get('Motiv_Solicitare');
+          if (!Object.keys(c).length) { inchideModal(); return; }
+          await actiune('tertEditeaza', { id: x.id, versiune: x.versiune, campuri: c }, 'Salvat.');
+          inchideModal();
+        }
+      }
+    ]);
+  }
+
+  /* ================= Generator de mesaje (email / WhatsApp, prin copiere) ================= */
+
+  function dataOraText(t) {
+    const d = new Date(t);
+    return fmtData.format(d) + ', ora ' + hhmm(t);
+  }
+  function semnatura() { return (S.user ? S.user.nume : '') + '\nDispecerat – CNFR Navrom S.A., Sucursala Constanța'; }
+
+  /**
+   * Completează un șablon. Un rând care conține doar câmpuri goale dispare (ex. „- Barje: ” fără barje),
+   * iar golurile multiple se comprimă.
+   */
+  function completeaza(tpl, v) {
+    const linii = String(tpl || '').split('\n').map(function (linie) {
+      const campuri = linie.match(/\{[a-z_]+\}/g);
+      if (campuri && campuri.every(function (c) { return !String(v[c.slice(1, -1)] || '').trim(); })) return null;
+      return linie.replace(/\{([a-z_]+)\}/g, function (_, k) { return v[k] === undefined || v[k] === null ? '' : String(v[k]); });
+    }).filter(function (l) { return l !== null; });
+    return linii.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+  function sablon(cod) { return (S.cfg && S.cfg.mesaje && S.cfg.mesaje.sabloane[cod]) || { subiect: '', corp: '' }; }
+
+  async function copiaza(text, eticheta) {
+    try {
+      if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+      else {
+        const ta = document.createElement('textarea');
+        ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      }
+      toast((eticheta || 'Text') + ' copiat.', 'ok');
+    } catch (e) { toast('Copierea a eșuat — selectează textul manual.', 'err'); }
+  }
+
+  /** Situația la momentul generării — pentru conducere. */
+  function textSituatie(wa) {
+    const sn = S.snap, a = analiza(), t = acum();
+    const B = function (x) { return wa ? '*' + x + '*' : x.toUpperCase(); };
+    const L = [];
+    L.push(B('Situația manevrelor – Port Constanța'));
+    L.push(dataOraText(t) + ' · Tura ' + (sn.tura.cod === 'Z' ? 'ZI' : 'NOAPTE') + ' ' + hhmm(sn.tura.start) + '–' + hhmm(sn.tura.end));
+    L.push('');
+    L.push(a.principal);
+    L.push('');
+    L.push(B('Flota de manevră'));
+    sn.nave.filter(function (n) { return n.activTura; }).forEach(function (n) {
+      const m = n.manevraId ? manevra(n.manevraId) : null;
+      let s = '- ' + n.nume + ': ' + (ST_ET[n.status] || n.status);
+      if (m) s += ' – ' + m.tipText + ' ' + traseu(m);
+      if (n.status === 'TIMP_MORT' && n.tStart) s += ' (acostat la ' + hhmm(n.tStart) + ', nedeclarat liber de ' + durata(t - n.tStart) + ')';
+      else if (n.tStart && n.durataEst && n.status !== 'DISPONIBIL') {
+        const sf = n.tStart + n.durataEst * 60000;
+        s += sf > t ? ' (liber estimat ' + hhmm(sf) + ')' : ' (depășit cu ' + durata(t - sf) + ')';
+      }
+      if (n.nota && !m) s += ' – ' + n.nota;
+      L.push(s);
+    });
+    (sn.terti || []).filter(function (x) { return x.status === 'ACTIV' || x.status === 'ACCEPTAT'; }).forEach(function (x) {
+      const m = manevraActivaTert(x);
+      L.push('- TERȚ ' + numeTert(x) + ': ' + TERT_ET[x.status] + (m ? ' – ' + m.tipText + ' ' + traseu(m) : ''));
+    });
+    L.push('');
+    L.push(B('Solicitări în așteptare (' + a.coada.length + ')'));
+    if (!a.coada.length) L.push('- nicio solicitare în așteptare');
+    a.coada.forEach(function (m) {
+      L.push('- ' + traseu(m) + ' · ' + m.tipText + (m.operator ? ' · ' + m.operator : '') + ' · ' + CAT_ET[m.categorie].toLowerCase() +
+        ' · așteaptă de ' + durata(t - m.t0) + (m.motivText ? ' · motive: ' + m.motivText : '') + (m.legataDe ? ' · legată, pornește după acostarea celei anterioare' : ''));
+    });
+    const k = sn.kpi;
+    const fin = sn.manevre.filter(function (m) { return m.status === 'FINALIZAT'; });
+    L.push('');
+    L.push(B('Tura până acum'));
+    L.push('- Manevre finalizate: ' + fin.length + ' · în curs: ' + sn.manevre.filter(function (m) { return m.status === 'IN_CURS' || m.status === 'ACOSTAT'; }).length);
+    if (k.asteptareMedieMin !== null) L.push('- Așteptare medie la front (T1−T0): ' + durata(k.asteptareMedieMin * 60000));
+    L.push('- Timp mort raportare (T3−T2), cumulat: ' + durata((k.timpMortFinalizatMin || 0) * 60000));
+    const agreg = {};
+    sn.manevre.forEach(function (m) {
+      (m.motive || []).forEach(function (x) {
+        const e = agreg[x.text] || (agreg[x.text] = { n: 0, min: 0 });
+        e.n++; e.min += x.min || 0;
+      });
+    });
+    const chei = Object.keys(agreg).sort(function (x, y) { return agreg[y].min - agreg[x].min; });
+    if (chei.length) {
+      L.push('');
+      L.push(B('Motive de întârziere declarate'));
+      chei.forEach(function (c) { L.push('- ' + c + ': ' + agreg[c].n + ' ' + pl(agreg[c].n, 'caz', 'cazuri') + (agreg[c].min ? ', ' + durata(agreg[c].min * 60000) : '')); });
+    }
+    const lt = liniiTerti();
+    if (lt.length) {
+      L.push('');
+      L.push(B('Împingătoare terțe'));
+      lt.forEach(function (x) { L.push('- ' + x); });
+    }
+    if (!wa) { L.push(''); L.push('Cu stimă,'); L.push(semnatura()); }
+    return L.join('\n');
+  }
+
+  function modalMesaje() {
+    const sit = S.sit;
+    const coada = S.snap.manevre.filter(function (m) { return m.status === 'SOLICITAT'; });
+    const corp = '<div class="grup" data-mesaje>' +
+      '<label>Ce mesaj generezi?<select name="tipMesaj">' + optiuni([
+        { v: 'SITUATIE', t: 'Situația la momentul generării (conducere)' },
+        { v: 'TERT', t: 'Comandă împingător terț' },
+        { v: 'CAPACE', t: 'Comandă manipulare capace' },
+        { v: 'PESCAJ', t: 'Comandă citire pescaj' }
+      ], 'SITUATIE') + '</select></label>' +
+      // ---- TERȚ
+      '<div data-tip="TERT" hidden class="grup">' +
+      '<div class="grid2"><label>Firma<select name="m_firmaTert">' + optiuni(firme('IMPINGATOR').map(function (f) { return { v: f.firma, t: f.firma }; }), '', '— alege —') + '</select></label>' +
+      '<label>Manevra din coadă<select name="m_manevra">' + optiuni(coada.map(function (m) { return { v: m.id, t: m.tipText + ' · ' + traseu(m) }; }), '', '— completez manual —') + '</select></label></div>' +
+      '<div class="grid2"><label>Manevra<input name="m_manevraText" maxlength="80"></label><label>Barje<input name="m_barjeTert" maxlength="200"></label></div>' +
+      '<div class="grid2"><label>De la<input name="m_deLa" maxlength="60"></label><label>La<input name="m_la" maxlength="60"></label></div>' +
+      '</div>' +
+      // ---- CAPACE
+      '<div data-tip="CAPACE" hidden class="grup">' +
+      '<div class="grid2"><label>Cine manipulează capacele<select name="m_firmaCapace">' + optiuni(firme('CAPACE').map(function (f) { return { v: f.firma, t: f.firma }; }).concat([{ v: '__NAVROM__', t: 'Barjiștii Navrom' }]), '', '— alege —') + '</select></label>' +
+      '<label>Acțiune<select name="m_actiune">' + optiuni(['Deschidere', 'Închidere', 'Deschidere și închidere'].map(function (x) { return { v: x, t: x }; }), 'Deschidere') + '</select></label></div>' +
+      '</div>' +
+      // ---- PESCAJ
+      '<div data-tip="PESCAJ" hidden class="grup">' +
+      '<label>Firma<input name="m_firmaPescaj" list="dlPescaj" maxlength="80"></label>' +
+      '<datalist id="dlPescaj">' + firme('PESCAJ').map(function (f) { return '<option value="' + esc(f.firma) + '">'; }).join('') + '</datalist>' +
+      '</div>' +
+      // ---- comune comenzilor
+      '<div data-tip="CAPACE PESCAJ" hidden class="grup">' +
+      '<label>Barje din Situație<input type="search" data-mb-cauta placeholder="Caută barjă…" autocomplete="off"></label><div class="sit-lista mic-lista" data-mb-lista>' +
+      (sit ? '' : '<div class="gol">Se încarcă Situația…</div>') + '</div>' +
+      '<div class="grid2"><label>Barje cu capace aluminiu<input name="m_barjeAL" maxlength="200"></label><label>Barje cu capace clasice<input name="m_barjeCLS" maxlength="200"></label></div>' +
+      '<div class="grid2"><label>Locație – macara<select name="m_macara"><option value="">— nu e la macara —</option></select></label><label>sau dană / altă locație<input name="m_locatie" maxlength="80"></label></div>' +
+      '</div>' +
+      '<div data-tip="TERT CAPACE PESCAJ" hidden class="grup">' +
+      '<div class="grid2"><label>Data și ora<input type="datetime-local" name="m_data" value="' + msInDtLocal(acum()) + '"></label><label>Detalii suplimentare<input name="m_detalii" maxlength="300"></label></div>' +
+      '</div>' +
+      // ---- rezultat
+      '<div class="rezultat">' +
+      '<div class="rez-cap"><b>Email</b><span class="mut mic" data-hint></span></div>' +
+      '<div class="rez-subiect"><input readonly data-out="subiect"><button type="button" class="btn mic" data-copy="subiect">Copiază subiectul</button></div>' +
+      '<textarea readonly data-out="email" rows="10"></textarea><button type="button" class="btn mic primar" data-copy="email">Copiază emailul</button>' +
+      '<div class="rez-cap"><b>WhatsApp</b></div>' +
+      '<textarea readonly data-out="wa" rows="7"></textarea><button type="button" class="btn mic verde" data-copy="wa">Copiază mesajul WhatsApp</button>' +
+      '</div></div>';
+
+    deschideModal('Mesaje', corp, [
+      { text: 'Închide', cls: 'ghost' },
+      {
+        text: 'Înregistrează în jurnalul terților', cls: 'primar', fn: async function (fd) {
+          if (fd.get('tipMesaj') !== 'TERT') throw new Error('Doar comanda către un împingător terț se înregistrează în jurnal.');
+          if (!fd.get('m_firmaTert')) throw new Error('Alege firma.');
+          const m = fd.get('m_manevra') ? manevra(fd.get('m_manevra')) : null;
+          await actiune('tertNou', {
+            firma: fd.get('m_firmaTert'), manevraId: fd.get('m_manevra'), scris: true,
+            motivSolicitare: analiza().principal + (m ? ' Pentru: ' + m.tipText + ' ' + traseu(m) + '.' : '')
+          }, 'Comanda către ' + fd.get('m_firmaTert') + ' a intrat în jurnal (cerere + scris acum).');
+          inchideModal();
+        }
+      }
+    ]);
+    $('modal').classList.add('mare');
+    const f = $('modalForm');
+    const q = function (s) { return f.querySelector(s); };
+    const alese = new Set();
+    let butonJurnal = $('modalSubsol').querySelector('[data-btn="1"]');
+
+    function vizibil() {
+      const tip = f.elements.tipMesaj.value;
+      f.querySelectorAll('[data-tip]').forEach(function (g) { g.hidden = g.dataset.tip.split(' ').indexOf(tip) < 0; });
+      butonJurnal.hidden = tip !== 'TERT';
+    }
+    function listaBarje() {
+      const zona = q('[data-mb-lista]');
+      if (!S.sit) return;
+      const txt = q('[data-mb-cauta]').value.trim().toUpperCase();
+      const rez = [];
+      S.sit.sectiuni.forEach(function (sc, si) {
+        sc.barje.forEach(function (b, bi) {
+          const id = si + ':' + bi;
+          if (txt && (b.barja + ' ' + b.pozitie + ' ' + b.info).toUpperCase().indexOf(txt) < 0 && !alese.has(id)) return;
+          rez.push({ id: id, s: sc, b: b });
+        });
+      });
+      rez.sort(function (a, b) { return (alese.has(b.id) ? 1 : 0) - (alese.has(a.id) ? 1 : 0); });
+      zona.innerHTML = rez.slice(0, 40).map(function (x) {
+        return '<label class="sit-rand"><input type="checkbox" data-mb-id="' + x.id + '"' + (alese.has(x.id) ? ' checked' : '') + '>' +
+          '<span class="sit-b">' + esc(x.b.barja) + '</span><span class="sit-s">' + esc(x.b.capace || '?') + '</span>' +
+          '<span class="sit-d">' + esc([x.s.nume, x.b.pozitie ? '@ ' + x.b.pozitie : '', x.b.sort].filter(Boolean).join(' · ')) + '</span></label>';
+      }).join('') || '<div class="gol">Nicio barjă găsită.</div>';
+    }
+    function aplicaBarje() {
+      const al = [], cls = [];
+      alese.forEach(function (id) {
+        const p = id.split(':'), b = S.sit.sectiuni[Number(p[0])].barje[Number(p[1])];
+        (String(b.capace).toUpperCase() === 'AL' ? al : cls).push(b.barja);
+      });
+      auto(f.elements.m_barjeAL, al.join(', '));
+      auto(f.elements.m_barjeCLS, cls.join(', '));
+      genereaza();
+    }
+    function locatie() {
+      const mp = f.elements.m_macara.value;
+      const alt = String(f.elements.m_locatie.value || '').trim();
+      return [mp, alt].filter(Boolean).join(' – ');
+    }
+
+    function genereaza() {
+      const tip = f.elements.tipMesaj.value;
+      let subiect = '', email = '', wa = '', hint = '';
+      if (tip === 'SITUATIE') {
+        subiect = 'Situația manevrelor – Port Constanța – ' + dataOraText(acum());
+        email = textSituatie(false);
+        wa = textSituatie(true);
+      } else {
+        const t = dtLocalInMs(f.elements.m_data.value) || acum();
+        const v = { data_ora: dataOraText(t), detalii: f.elements.m_detalii.value, semnatura: semnatura() };
+        if (tip === 'TERT') {
+          v.firma = f.elements.m_firmaTert.value;
+          v.manevra = f.elements.m_manevraText.value; v.barje = f.elements.m_barjeTert.value;
+          v.de_la = f.elements.m_deLa.value; v.la = f.elements.m_la.value;
+          const se = sablon('TERT_EMAIL'), sw = sablon('TERT_WA');
+          subiect = completeaza(se.subiect, v); email = completeaza(se.corp, v); wa = completeaza(sw.corp, v);
+        } else {
+          const al = String(f.elements.m_barjeAL.value || '').trim(), cls = String(f.elements.m_barjeCLS.value || '').trim();
+          v.barje = [al, cls].filter(Boolean).join(', ');
+          v.locatie = locatie();
+          if (tip === 'CAPACE') {
+            const navrom = f.elements.m_firmaCapace.value === '__NAVROM__';
+            v.firma = navrom ? 'Barjiștii Navrom' : f.elements.m_firmaCapace.value;
+            v.actiune = f.elements.m_actiune.value;
+            v.linii_barje = [al ? ' ' + al + ' (capace aluminiu)' : '', cls ? ' ' + cls + ' (capace normale)' : ''].filter(Boolean).join('\n');
+            const se = sablon(navrom ? 'CAPACE_INTERN_EMAIL' : 'CAPACE_EMAIL'), sw = sablon(navrom ? 'CAPACE_INTERN_WA' : 'CAPACE_WA');
+            subiect = completeaza(se.subiect, v); email = completeaza(se.corp, v); wa = completeaza(sw.corp, v);
+            if (!navrom && v.firma) hint = 'Atașează manual fișa de instruire SSM capace.';
+          } else {
+            v.firma = f.elements.m_firmaPescaj.value;
+            v.linii_barje = v.barje ? ' ' + v.barje : '';
+            const se = sablon('PESCAJ_EMAIL'), sw = sablon('PESCAJ_WA');
+            subiect = completeaza(se.subiect, v); email = completeaza(se.corp, v); wa = completeaza(sw.corp, v);
+          }
+        }
+      }
+      q('[data-out="subiect"]').value = subiect;
+      q('[data-out="email"]').value = email;
+      q('[data-out="wa"]').value = wa;
+      q('[data-hint]').textContent = hint;
+    }
+
+    // ascultătorii stau pe containerul acestei ferestre (recreat la fiecare deschidere), nu pe formularul comun
+    const zona = q('[data-mesaje]');
+    zona.addEventListener('input', function (e) { if (!e.target.closest('[data-out]') && !e.target.closest('[data-mb-cauta]')) genereaza(); });
+    zona.addEventListener('change', function (e) {
+      if (e.target.name === 'tipMesaj') vizibil();
+      if (e.target.name === 'm_manevra') {
+        const m = manevra(e.target.value);
+        if (m) {
+          auto(f.elements.m_manevraText, m.tipText); auto(f.elements.m_barjeTert, m.barje);
+          auto(f.elements.m_deLa, m.pozitieInitiala); auto(f.elements.m_la, m.dana + (m.operator ? ' (' + m.operator + ')' : ''));
+        }
+      }
+      if (e.target.dataset.mbId) {
+        if (e.target.checked) alese.add(e.target.dataset.mbId); else alese.delete(e.target.dataset.mbId);
+        aplicaBarje();
+        return;
+      }
+      genereaza();
+    });
+    q('[data-mb-cauta]').addEventListener('input', listaBarje);
+    f.querySelectorAll('[data-copy]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        const k = b.dataset.copy;
+        copiaza(q('[data-out="' + k + '"]').value, k === 'subiect' ? 'Subiectul' : k === 'email' ? 'Emailul' : 'Mesajul WhatsApp');
+      });
+    });
+    urmaresteManual(f, ['m_manevraText', 'm_barjeTert', 'm_deLa', 'm_la', 'm_barjeAL', 'm_barjeCLS']);
+    vizibil();
+    genereaza();
+    incarcaSituatie(false).then(function () {
+      if (!document.body.contains(f) || !$('modal').open) return;
+      f.elements.m_macara.innerHTML = '<option value="">— nu e la macara —</option>' + S.sit.macarale.map(function (m) {
+        const et = m.nume + (m.pozitie ? ' (la ' + m.pozitie + ')' : '');
+        return '<option value="' + esc(et) + '">' + esc(et) + '</option>';
+      }).join('');
+      listaBarje();
+    }).catch(function (err) { q('[data-mb-lista]').innerHTML = '<div class="gol">' + esc(err.message) + ' Completează barjele manual.</div>'; });
+  }
+
   /* ---------- Status navă ---------- */
 
   function modalStatusNava(n) {
@@ -1164,6 +1629,12 @@
     if (!b || S.mod !== 'DISP') return;
     if (!S.cfg) { toast('Configurația nu s-a încărcat încă. Reîncearcă.', 'err'); incarca(true); return; }
     const act = b.dataset.act;
+    if (act === 'tertPas' || act === 'tertEdit') {
+      const x = tert(b.dataset.tert);
+      if (!x) { toast('Solicitarea nu mai există în datele curente.', 'err'); incarca(false); return; }
+      if (act === 'tertEdit') modalTertEdit(x); else modalTertPas(x, b.dataset.pas);
+      return;
+    }
     if (act === 'statusNava') {
       const n = S.snap.nave.find(function (x) { return x.id === b.dataset.nava; });
       if (n) modalStatusNava(n);
@@ -1198,6 +1669,7 @@
     $('mod').textContent = mod === 'DISP' ? 'Dispecer · ' + (S.user ? S.user.nume : '') : 'Vizualizare';
     $('btnLogout').hidden = mod !== 'DISP';
     $('btnNou').hidden = mod !== 'DISP';
+    $('btnMesaje').hidden = mod !== 'DISP';
     incarca(true).then(programeaza);
   }
 
@@ -1207,6 +1679,7 @@
     $('app').hidden = true;
     $('login').hidden = false;
     $('btnLogout').hidden = true;
+    $('btnMesaje').hidden = true;
     $('mod').textContent = '';
     $('live').className = 'live';
     $('liveTxt').textContent = '';
@@ -1225,6 +1698,15 @@
   }
 
   $('btnLogout').addEventListener('click', function () { iesire(); });
+  $('btnMesaje').addEventListener('click', function () {
+    if (!S.cfg || !S.snap) { toast('Datele nu s-au încărcat încă.', 'err'); return; }
+    if (!S.cfg.mesaje) { toast('Șabloanele de mesaje lipsesc: reîncarcă pagina după actualizarea backend-ului.', 'err'); return; }
+    modalMesaje();
+  });
+  $('btnTert').addEventListener('click', function () {
+    if (!S.cfg || !S.cfg.mesaje) { toast('Lista firmelor nu s-a încărcat: reîncarcă pagina.', 'err'); return; }
+    modalTertNou();
+  });
 
   $('formLogin').addEventListener('submit', async function (e) {
     e.preventDefault();
