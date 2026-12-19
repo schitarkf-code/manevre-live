@@ -184,6 +184,28 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .sit-d { grid-area: d; color: var(--mut); font-size: 12px; }
 .sit-rand:has(input:checked) { border-color: var(--accent); background: rgba(56,189,248,.1); }
 
+/* ---------- Motive multiple / manevră legată / legendă ---------- */
+.motive { display: grid; gap: 8px; }
+.motive .eticheta { font-size: 13px; color: var(--mut); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { display: inline-flex !important; align-items: center; cursor: pointer; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { padding: 5px 10px; border: 1px solid var(--linie); border-radius: 999px; font-size: 12px; color: var(--text); }
+.chip input:checked + span { background: rgba(245,158,11,.18); border-color: var(--galben); color: #fde68a; }
+.chip input:focus-visible + span { outline: 2px solid var(--accent); }
+.motive-sel { display: grid; gap: 6px; }
+.motiv-cap, .motiv-rand { display: grid; grid-template-columns: 1.3fr 90px 1fr; gap: 8px; align-items: center; }
+.motiv-cap { font-size: 11px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
+.motiv-rand span { font-size: 13px; }
+.legata { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
+.legata .bifa { display: flex; gap: 8px; align-items: flex-start; color: var(--text); font-size: 14px; cursor: pointer; }
+.legata .bifa input { width: auto; margin-top: 3px; }
+.legata-corp { display: grid; gap: 12px; border-left: 3px solid var(--indigo); padding-left: 10px; }
+.leg { color: #a5b4fc; font-size: 12px; }
+.sol-legata { border-left: 3px solid var(--indigo); }
+.legenda { margin: 0; }
+.ora-bloc + p { margin: -6px 0 0; }
+
 /* ---------- Modal ---------- */
 .modal { padding: 0; border: 1px solid var(--linie); border-radius: 14px; background: var(--panel); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
 .modal::backdrop { background: rgba(0,0,0,.6); }
@@ -229,5 +251,8 @@ details[open] { display: grid; gap: 10px; }
   .grid2 { grid-template-columns: 1fr; }
   .sit-bara { flex-wrap: wrap; }
   .sit-bara input { flex-basis: 100%; }
+  .motiv-cap { display: none; }
+  .motiv-rand { grid-template-columns: 1fr 80px; }
+  .motiv-rand [data-m="nota"] { grid-column: 1 / -1; }
   .sit-bara select { flex: 1; max-width: none; }
 }
