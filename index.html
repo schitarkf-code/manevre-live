@@ -9,7 +9,8 @@
   <title>Manevre Live · Port Constanța</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <link rel="stylesheet" href="app.css">
+  <meta name="ml-versiune" content="2026-12-19.4">
+  <link rel="stylesheet" href="app.css?v=2026-12-19.4">
 </head>
 <body>
   <header class="top">
@@ -25,7 +26,7 @@
       <span class="ceas" id="ceas">--:--</span>
       <span class="live" id="live" title="Starea conexiunii"><i></i><b id="liveTxt">conectare…</b></span>
       <span class="mod" id="mod"></span>
-      <button class="btn mic" id="btnMesaje" hidden>✉ Mesaje</button>
+      <button class="btn mic primar" id="btnMesaje" hidden>✉ Generează mesaje</button>
       <button class="btn mic ghost" id="btnLogout" hidden>Ieșire</button>
     </div>
   </header>
@@ -48,7 +49,10 @@
     <section class="bloc">
       <div class="bloc-cap">
         <h2>Fronturi în așteptare</h2>
-        <button class="btn primar" id="btnNou" hidden>+ Solicitare nouă</button>
+        <div class="butoane-cap">
+          <button class="btn" data-mesaje hidden>✉ Email / WhatsApp</button>
+          <button class="btn primar" id="btnNou" hidden>+ Solicitare nouă</button>
+        </div>
       </div>
       <div class="coloane">
         <div class="col" data-cat="ACTIV"><h3><span class="pt activ"></span>Active <em id="nACTIV">0</em></h3><div class="lista" id="lACTIV"></div></div>
@@ -61,7 +65,10 @@
       <div class="bloc-cap">
         <h2>Împingătoare terțe</h2>
         <span class="nota-cap">Toate încercările de închiriere, inclusiv cele refuzate sau fără răspuns</span>
-        <button class="btn" id="btnTert" hidden>+ Solicitare terț</button>
+        <div class="butoane-cap">
+          <button class="btn" data-mesaje hidden>✉ Email / WhatsApp</button>
+          <button class="btn" id="btnTert" hidden>+ Solicitare terț</button>
+        </div>
       </div>
       <div class="tabel-wrap"><table class="tabel" id="tabelTerti"></table></div>
     </section>
@@ -101,7 +108,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js"></script>
-  <script src="app.js"></script>
+  <script src="config.js?v=2026-12-19.4"></script>
+  <script src="app.js?v=2026-12-19.4"></script>
 </body>
 </html>

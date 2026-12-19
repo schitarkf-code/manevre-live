@@ -194,7 +194,12 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .chip input:checked + span { background: rgba(245,158,11,.18); border-color: var(--galben); color: #fde68a; }
 .chip input:focus-visible + span { outline: 2px solid var(--accent); }
 .motive-sel { display: grid; gap: 6px; }
-.motiv-cap, .motiv-rand { display: grid; grid-template-columns: 1.3fr 90px 1fr; gap: 8px; align-items: center; }
+.motiv-cap, .motiv-rand { display: grid; grid-template-columns: 1.3fr 90px 1fr 34px; gap: 8px; align-items: center; }
+.sterge { width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(239,68,68,.55); background: transparent; color: #fca5a5; font-size: 20px; line-height: 1; cursor: pointer; }
+.sterge:hover { background: rgba(239,68,68,.15); }
+.motive[data-motive-bloc="DURATA"] .chip input:checked + span { background: rgba(129,140,248,.2); border-color: var(--indigo); color: #c7d2fe; }
+.depasire { color: #fca5a5; font-weight: 700; }
+.butoane-cap { display: flex; gap: 8px; flex-wrap: wrap; }
 .motiv-cap { font-size: 11px; color: var(--mut); text-transform: uppercase; letter-spacing: .04em; }
 .motiv-rand span { font-size: 13px; }
 .legata { border: 1px solid var(--linie); border-radius: 8px; padding: 10px 12px; display: grid; gap: 10px; }
@@ -224,14 +229,14 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .rezultat > .btn { justify-self: start; }
 
 /* ---------- Modal ---------- */
-.modal { padding: 0; border: 1px solid var(--linie); border-radius: 14px; background: var(--panel); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
+.modal { overflow: hidden; padding: 0; border: 1px solid var(--linie); border-radius: 14px; background: var(--panel); color: var(--text); width: min(560px, calc(100vw - 24px)); max-height: calc(100vh - 24px); }
 .modal::backdrop { background: rgba(0,0,0,.6); }
 .modal form { display: flex; flex-direction: column; max-height: calc(100vh - 26px); }
 .modal header, .modal footer { display: flex; align-items: center; gap: 8px; padding: 14px 18px; }
 .modal header { border-bottom: 1px solid var(--linie); justify-content: space-between; }
 .modal footer { border-top: 1px solid var(--linie); justify-content: flex-end; flex-wrap: wrap; }
 .modal .x { background: none; border: 0; font-size: 26px; line-height: 1; cursor: pointer; color: var(--mut); }
-.modal-corp { padding: 16px 18px; display: grid; gap: 12px; overflow-y: auto; }
+.modal-corp { padding: 16px 18px; display: grid; gap: 12px; overflow-y: auto; min-height: 0; flex: 1 1 auto; align-content: start; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .segment { display: flex; gap: 6px; flex-wrap: wrap; }
 .segment label { flex: 1; display: block; }
@@ -269,7 +274,8 @@ details[open] { display: grid; gap: 10px; }
   .sit-bara { flex-wrap: wrap; }
   .sit-bara input { flex-basis: 100%; }
   .motiv-cap { display: none; }
-  .motiv-rand { grid-template-columns: 1fr 80px; }
-  .motiv-rand [data-m="nota"] { grid-column: 1 / -1; }
+  .motiv-rand { grid-template-columns: 1fr 80px 34px; }
+  .motiv-rand [data-m="nota"] { grid-column: 1 / 3; grid-row: 2; }
+  .motiv-rand .sterge { grid-column: 3; grid-row: 1; }
   .sit-bara select { flex: 1; max-width: none; }
 }

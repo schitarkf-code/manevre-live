@@ -7,6 +7,8 @@
   'use strict';
 
   const C = window.ML_CONFIG || {};
+  /** Trebuie să fie identică cu <meta name="ml-versiune"> din index.html și cu ?v= de la fișiere. */
+  const VERSIUNE = '2026-12-19.4';
   const $ = function (id) { return document.getElementById(id); };
 
   const ST_ET = {
@@ -412,7 +414,7 @@
         celDurata(w, null, false, pragA) +
         celDurata(d, m.t1, m.status === 'IN_CURS', null) +
         celDurata(mort, m.t2, m.status === 'ACOSTAT', pragM) +
-        '<td class="wrap">' + esc([m.motivText, m.nota].filter(Boolean).join(' — ')) + '</td>' +
+        '<td class="wrap">' + [m.motivText ? '<b>Atribuire:</b> ' + esc(m.motivText) : '', m.motivDurataText ? '<b>Durată:</b> ' + esc(m.motivDurataText) : '', m.nota ? esc(m.nota) : ''].filter(Boolean).join('<br>') + '</td>' +
         (disp ? '<td><button class="btn mic ghost" data-act="edit" data-id="' + esc(m.id) + '" title="Editează motiv / notă">✎</button></td>' : '') +
         '</tr>';
     }).join('');
@@ -651,19 +653,29 @@
 
   /* ---------- Motive de întârziere: multiple, cu minute și notă ---------- */
 
-  function blocMotive() {
-    return '<div class="motive"><div class="eticheta">Motive întârziere / timpi morți <span class="mut">(se pot alege mai multe)</span></div>' +
-      '<div class="chips">' + (S.cfg ? S.cfg.motive : []).map(function (m) {
+  const MOTIVE_TITLU = {
+    ATRIBUIRE: 'Motive întârziere atribuire <span class="mut">(de ce manevra nu a putut începe la timp — se pot alege mai multe)</span>',
+    DURATA: 'Motive durată manevră <span class="mut">(de ce a durat mult manevrarea — se pot alege mai multe)</span>'
+  };
+  function motiveEtapa(etapa) {
+    return (S.cfg ? S.cfg.motive : []).filter(function (m) { return (m.etapa || 'ATRIBUIRE') === etapa; });
+  }
+  function blocMotive(etapa) {
+    return '<div class="motive" data-motive-bloc="' + etapa + '"><div class="eticheta">' + MOTIVE_TITLU[etapa] + '</div>' +
+      '<div class="chips">' + motiveEtapa(etapa).map(function (m) {
         return '<label class="chip" title="' + esc(m.imputabil) + '"><input type="checkbox" data-motiv="' + esc(m.cod) + '"><span>' + esc(m.text) + '</span></label>';
       }).join('') + '</div><div class="motive-sel" data-motive-sel></div></div>';
   }
-  /** Leagă blocul de motive; întoarce funcția care citește lista [{cod, min, nota}]. */
-  function legaMotive(f, existente) {
+  /**
+   * Leagă un bloc de motive (identificat prin container); întoarce funcția care citește lista [{cod, min, nota}].
+   * Fiecare motiv ales are buton de ștergere; bifa din listă funcționează la fel în ambele sensuri.
+   */
+  function legaMotive(bloc, existente) {
     const stare = new Map();
     (existente || []).forEach(function (x) { stare.set(x.cod, { min: x.min === null || x.min === undefined ? '' : x.min, nota: x.nota || '' }); });
-    const zona = f.querySelector('[data-motive-sel]');
+    const zona = bloc.querySelector('[data-motive-sel]');
     const text = function (cod) { const m = (S.cfg.motive || []).find(function (x) { return x.cod === cod; }); return m ? m.text : cod; };
-    f.querySelectorAll('[data-motiv]').forEach(function (cb) { cb.checked = stare.has(cb.dataset.motiv); });
+    const bife = function () { bloc.querySelectorAll('[data-motiv]').forEach(function (cb) { cb.checked = stare.has(cb.dataset.motiv); }); };
     function salveaza() {
       zona.querySelectorAll('[data-cod]').forEach(function (r) {
         stare.set(r.dataset.cod, { min: r.querySelector('[data-m="min"]').value, nota: r.querySelector('[data-m="nota"]').value });
@@ -671,12 +683,14 @@
     }
     function randeazaSel() {
       const coduri = Array.from(stare.keys());
-      zona.innerHTML = coduri.length ? '<div class="motiv-cap"><span>Motiv</span><span>Timp mort (min)</span><span>Detaliu</span></div>' + coduri.map(function (cod) {
+      zona.innerHTML = coduri.length ? '<div class="motiv-cap"><span>Motiv</span><span>Timp (min)</span><span>Detaliu</span><span></span></div>' + coduri.map(function (cod) {
         const v = stare.get(cod);
         return '<div class="motiv-rand" data-cod="' + esc(cod) + '"><span>' + esc(text(cod)) + '</span>' +
           '<input type="number" data-m="min" min="0" max="1440" step="1" inputmode="numeric" placeholder="min" value="' + esc(v.min) + '">' +
-          '<input data-m="nota" maxlength="200" placeholder="detaliu (opțional)" value="' + esc(v.nota) + '"></div>';
+          '<input data-m="nota" maxlength="200" placeholder="detaliu (opțional)" value="' + esc(v.nota) + '">' +
+          '<button type="button" class="sterge" data-sterge="' + esc(cod) + '" title="Șterge motivul" aria-label="Șterge motivul ' + esc(text(cod)) + '">×</button></div>';
       }).join('') + '<div class="mut mic">Total declarat: <b data-motive-total></b></div>' : '';
+      bife();
       total();
     }
     function total() {
@@ -686,13 +700,20 @@
       zona.querySelectorAll('[data-m="min"]').forEach(function (i) { s += Number(i.value) || 0; });
       el.textContent = durata(s * 60000);
     }
-    f.querySelectorAll('[data-motiv]').forEach(function (cb) {
+    bloc.querySelectorAll('[data-motiv]').forEach(function (cb) {
       cb.addEventListener('change', function () {
         salveaza();
         if (cb.checked) { if (!stare.has(cb.dataset.motiv)) stare.set(cb.dataset.motiv, { min: '', nota: '' }); }
         else stare.delete(cb.dataset.motiv);
         randeazaSel();
       });
+    });
+    zona.addEventListener('click', function (e) {
+      const b = e.target.closest('[data-sterge]');
+      if (!b) return;
+      salveaza();
+      stare.delete(b.dataset.sterge);
+      randeazaSel();
     });
     zona.addEventListener('input', total);
     randeazaSel();
@@ -727,7 +748,7 @@
       '<div class="grid2"><label>Sursa solicitării<select name="sursa">' + optiuni(S.cfg.surse.map(function (s) { return { v: s, t: SURSA_ET[s] || s }; }), 'TELEFON') + '</select></label>' +
       '<label data-doar-cat="PASIV" hidden>Ora orientativă<input type="datetime-local" name="tOrientativ"></label></div>' +
       blocOra('Ora solicitării (T0)') +
-      blocMotive() +
+      blocMotive('ATRIBUIRE') +
       '<label>Notă<textarea name="nota" maxlength="500"></textarea></label>' +
       '<div class="legata"><label class="bifa"><input type="checkbox" data-leg-on> <b>Manevră legată</b> — după acostare, aceeași navă preia o barjă de la dana de destinație</label>' +
       '<div data-leg hidden class="legata-corp">' +
@@ -787,7 +808,7 @@
     legaOperator(f.elements.operator);
     legaOperator(f.elements.l_operator);
     legaOra(f);
-    citesteMotive = legaMotive(f, []);
+    citesteMotive = legaMotive(f.querySelector('[data-motive-bloc="ATRIBUIRE"]'), []);
 
     // Dana destinație → operator propus (sugestie modificabilă)
     const propuneOperator = function (campDana, campOp) {
@@ -1045,21 +1066,30 @@
   function modalPas(m, pas) {
     const c = pas === 'T2' ? copilul(m) : null;
     const etichete = {
-      T2: { titlu: 'Acostare (T2)', buton: c ? 'Acostat → pornește manevra legată' : 'Acostat', cls: 'primar', ok: c ? 'Acostat; manevra legată a pornit.' : 'Acostare înregistrată.', ora: 'Ora acostării (T2)', info: 'În curs de ' + durata(acum() - m.t1) },
+      T2: { titlu: 'Acostare (T2)', buton: c ? 'Acostat → pornește manevra legată' : 'Acostat', cls: 'primar', ok: c ? 'Acostat; manevra legată a pornit.' : 'Acostare înregistrată.', ora: 'Ora acostării (T2)', info: 'Pornită la ' + hhmm(m.t1) },
       T3: { titlu: 'Declarat liber (T3)', buton: 'Declarat liber', cls: 'mov', ok: 'Navă eliberată.', ora: 'Ora anunțului comandantului (T3)', info: 'Acostat la ' + hhmm(m.t2) + ' · timp mort ' + durata(acum() - m.t2) }
     }[pas];
+    const cuDurata = pas === 'T3' || !!c;   // manevra se închide aici → se justifică durata
+    const durEf = m.t1 ? ((pas === 'T3' ? m.t2 : acum()) - m.t1) : null;
     const corp = '<div class="info"><b>' + esc(traseu(m)) + '</b> · ' + esc(m.tipText) + ' · ' + esc(m.nave.map(numeNava).join(', ')) + '<br>' + esc(etichete.info) +
-      (c ? '<br>↳ La aceeași oră pornește automat: <b>' + esc(c.tipText) + ' ' + esc(traseu(c)) + '</b> (fără timp mort)' : '') + '</div>' + blocOra(etichete.ora);
+      (cuDurata && durEf !== null ? '<br>Manevrare (T2−T1): <b>' + durata(durEf) + '</b>' + (m.durataEst ? ' · estimat ' + durata(m.durataEst * 60000) +
+        (durEf > m.durataEst * 60000 ? ' · <span class="depasire">peste estimat cu ' + durata(durEf - m.durataEst * 60000) + '</span>' : '') : '') : '') +
+      (c ? '<br>↳ La aceeași oră pornește automat: <b>' + esc(c.tipText) + ' ' + esc(traseu(c)) + '</b> (fără timp mort)' : '') + '</div>' +
+      blocOra(etichete.ora) + (cuDurata ? blocMotive('DURATA') : '');
+    let citesteDurata = null;
     deschideModal(etichete.titlu, corp, [
       { text: 'Renunță', cls: 'ghost' },
       {
         text: etichete.buton, cls: etichete.cls, fn: async function () {
-          await actiune('stamp', Object.assign({ id: m.id, pas: pas, versiune: m.versiune }, citesteOra($('modalForm'))), etichete.ok);
+          const d = Object.assign({ id: m.id, pas: pas, versiune: m.versiune }, citesteOra($('modalForm')));
+          if (citesteDurata) d.motiveDurata = citesteDurata();
+          await actiune('stamp', d, etichete.ok);
           inchideModal();
         }
       }
     ]);
     legaOra($('modalForm'));
+    if (cuDurata) citesteDurata = legaMotive($('modalForm').querySelector('[data-motive-bloc="DURATA"]'), m.motiveDurata);
   }
 
   /* ---------- Editare ---------- */
@@ -1077,11 +1107,12 @@
       '<div class="grid2"><label>Marfă<input name="Marfa" value="' + esc(m.marfa) + '" maxlength="60"></label>' +
       '<label>Barje<input name="Barje" value="' + esc(m.barje) + '" maxlength="200"></label></div>' +
       '<label>Ora orientativă<input type="datetime-local" name="T_Orientativ" value="' + msInDtLocal(m.tOrientativ) + '"></label>' +
-      blocMotive() +
+      blocMotive('ATRIBUIRE') + (m.t1 ? blocMotive('DURATA') : '') +
       '<label>Notă (explicația comandantului / dispecerului)<textarea name="Nota" maxlength="500">' + esc(m.nota) + '</textarea></label>' +
       (m.stareFlotaT0 ? '<div class="info"><b>Stare flotă la solicitare:</b><br>' + esc(m.stareFlotaT0) + '</div>' : '') +
       LEGENDA + datalistDane('dlDane');
     let citesteMotive = function () { return m.motive || []; };
+    let citesteDurata = null;
     deschideModal('Editare ' + traseu(m) + ' · ' + m.tipText, corp, [
       { text: 'Renunță', cls: 'ghost' },
       {
@@ -1108,6 +1139,10 @@
           const motive = citesteMotive();
           const norm = function (l) { return JSON.stringify((l || []).map(function (x) { return [x.cod, x.min === undefined ? null : x.min, x.nota || '']; })); };
           if (norm(motive) !== norm(m.motive)) campuri.Motive = motive;
+          if (citesteDurata) {
+            const md = citesteDurata();
+            if (norm(md) !== norm(m.motiveDurata)) campuri.Motive_Durata = md;
+          }
           if (!Object.keys(campuri).length) { inchideModal(); return; }
           await actiune('updateManevra', { id: m.id, versiune: m.versiune, campuri: campuri }, 'Modificări salvate.');
           inchideModal();
@@ -1116,7 +1151,8 @@
     ]);
     const f = $('modalForm');
     legaOperator(f.elements.Operator);
-    citesteMotive = legaMotive(f, m.motive);
+    citesteMotive = legaMotive(f.querySelector('[data-motive-bloc="ATRIBUIRE"]'), m.motive);
+    if (m.t1) citesteDurata = legaMotive(f.querySelector('[data-motive-bloc="DURATA"]'), m.motiveDurata);
     f.elements.Dana.addEventListener('input', function () {
       const op = operatorPentruDana(f.elements.Dana.value);
       if (op && !f.elements.Operator.value) seteazaOperator(f.elements.Operator, op);
@@ -1393,19 +1429,20 @@
     L.push('- Manevre finalizate: ' + fin.length + ' · în curs: ' + sn.manevre.filter(function (m) { return m.status === 'IN_CURS' || m.status === 'ACOSTAT'; }).length);
     if (k.asteptareMedieMin !== null) L.push('- Așteptare medie la front (T1−T0): ' + durata(k.asteptareMedieMin * 60000));
     L.push('- Timp mort raportare (T3−T2), cumulat: ' + durata((k.timpMortFinalizatMin || 0) * 60000));
-    const agreg = {};
-    sn.manevre.forEach(function (m) {
-      (m.motive || []).forEach(function (x) {
-        const e = agreg[x.text] || (agreg[x.text] = { n: 0, min: 0 });
-        e.n++; e.min += x.min || 0;
+    [['motive', 'Motive întârziere atribuire'], ['motiveDurata', 'Motive durată manevre']].forEach(function (p) {
+      const agreg = {};
+      sn.manevre.forEach(function (m) {
+        (m[p[0]] || []).forEach(function (x) {
+          const e = agreg[x.text] || (agreg[x.text] = { n: 0, min: 0 });
+          e.n++; e.min += x.min || 0;
+        });
       });
-    });
-    const chei = Object.keys(agreg).sort(function (x, y) { return agreg[y].min - agreg[x].min; });
-    if (chei.length) {
+      const chei = Object.keys(agreg).sort(function (x, y) { return agreg[y].min - agreg[x].min; });
+      if (!chei.length) return;
       L.push('');
-      L.push(B('Motive de întârziere declarate'));
+      L.push(B(p[1]));
       chei.forEach(function (c) { L.push('- ' + c + ': ' + agreg[c].n + ' ' + pl(agreg[c].n, 'caz', 'cazuri') + (agreg[c].min ? ', ' + durata(agreg[c].min * 60000) : '')); });
-    }
+    });
     const lt = liniiTerti();
     if (lt.length) {
       L.push('');
@@ -1669,7 +1706,7 @@
     $('mod').textContent = mod === 'DISP' ? 'Dispecer · ' + (S.user ? S.user.nume : '') : 'Vizualizare';
     $('btnLogout').hidden = mod !== 'DISP';
     $('btnNou').hidden = mod !== 'DISP';
-    $('btnMesaje').hidden = mod !== 'DISP';
+    document.querySelectorAll('#btnMesaje, [data-mesaje]').forEach(function (b) { b.hidden = mod !== 'DISP'; });
     incarca(true).then(programeaza);
   }
 
@@ -1679,7 +1716,7 @@
     $('app').hidden = true;
     $('login').hidden = false;
     $('btnLogout').hidden = true;
-    $('btnMesaje').hidden = true;
+    document.querySelectorAll('#btnMesaje, [data-mesaje]').forEach(function (b) { b.hidden = true; });
     $('mod').textContent = '';
     $('live').className = 'live';
     $('liveTxt').textContent = '';
@@ -1698,11 +1735,12 @@
   }
 
   $('btnLogout').addEventListener('click', function () { iesire(); });
-  $('btnMesaje').addEventListener('click', function () {
+  function deschideMesaje() {
     if (!S.cfg || !S.snap) { toast('Datele nu s-au încărcat încă.', 'err'); return; }
-    if (!S.cfg.mesaje) { toast('Șabloanele de mesaje lipsesc: reîncarcă pagina după actualizarea backend-ului.', 'err'); return; }
+    if (!S.cfg.mesaje) { toast('Șabloanele de mesaje lipsesc: rulează Setup în spreadsheet, fă New version la deploy, apoi reîncarcă pagina.', 'err'); return; }
     modalMesaje();
-  });
+  }
+  document.querySelectorAll('#btnMesaje, [data-mesaje]').forEach(function (b) { b.addEventListener('click', deschideMesaje); });
   $('btnTert').addEventListener('click', function () {
     if (!S.cfg || !S.cfg.mesaje) { toast('Lista firmelor nu s-a încărcat: reîncarcă pagina.', 'err'); return; }
     modalTertNou();
@@ -1731,8 +1769,20 @@
     }
   });
 
+  /** GitHub Pages ține fișierele în cache ~10 min: o pagină cu fișiere din versiuni diferite trebuie reîncărcată. */
+  function verificaVersiune() {
+    const meta = document.querySelector('meta[name="ml-versiune"]');
+    const vPagina = meta ? meta.content : '(lipsă)';
+    if (vPagina === VERSIUNE) return true;
+    const off = $('offline');
+    off.textContent = 'Pagina are fișiere din versiuni diferite (pagină ' + vPagina + ', aplicație ' + VERSIUNE + '). Reîncarcă forțat: Ctrl+F5 (pe telefon: închide și redeschide tabul).';
+    off.hidden = false;
+    return false;
+  }
+
   function init() {
     setInterval(tick, 1000);
+    if (!verificaVersiune()) return;
     tick();
     if (!C.API || C.API.indexOf('PUNE_AICI') >= 0) {
       arataLogin('Platforma nu este configurată: completează adresa API în config.js.');
