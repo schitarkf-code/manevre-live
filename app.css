@@ -210,6 +210,7 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .sol-legata { border-left: 3px solid var(--indigo); }
 .legenda { margin: 0; }
 .ora-bloc + p { margin: -6px 0 0; }
+[data-ora-info].eroare { color: #fca5a5; font-weight: 600; }
 
 /* ---------- Terți și mesaje ---------- */
 .nava.tert { border-style: dashed; border-left-style: solid; background: repeating-linear-gradient(135deg, var(--panel), var(--panel) 12px, #142130 12px, #142130 24px); }

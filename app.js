@@ -8,7 +8,7 @@
 
   const C = window.ML_CONFIG || {};
   /** Trebuie să fie identică cu <meta name="ml-versiune"> din index.html și cu ?v= de la fișiere. */
-  const VERSIUNE = '2026-12-19.4';
+  const VERSIUNE = '2026-12-19.5';
   const $ = function (id) { return document.getElementById(id); };
 
   const ST_ET = {
@@ -611,44 +611,77 @@
   /**
    * Ora reală a evenimentului: implicit acum, modificabilă de dispecer (înregistrarea vine adesea după eveniment).
    * Până la pragul din backend (30 min) nu cere motiv; peste prag cere motiv și apare marcajul „corectat”.
+   * `ancora` = ora pasului anterior (ex. T2 pentru T3): ziua orei introduse se alege față de ea și de acum,
+   * deci trecerea peste miezul nopții e tratată corect.
    */
-  function blocOra(eticheta) {
+  function blocOra(eticheta, ancora, ancoraEt) {
     const acumHM = hhmmLocal(acum());
-    return '<div class="grid2 ora-bloc"><label>' + esc(eticheta) + '<input type="time" name="ora" step="60" value="' + acumHM + '" data-implicit="' + acumHM + '"></label>' +
+    return '<div class="grid2 ora-bloc"><label>' + esc(eticheta) + '<input type="time" name="ora" step="60" value="' + acumHM + '" data-implicit="' + acumHM + '"' +
+      (ancora ? ' data-ancora="' + ancora + '" data-ancora-et="' + esc(ancoraEt || 'pasului anterior') + '"' : '') + '></label>' +
       '<label data-ora-motiv hidden>Motivul înregistrării târzii *<input name="motivCor" maxlength="200" placeholder="ex. anunț primit pe stație, introdus ulterior"></label></div>' +
       '<p class="mut mic" data-ora-info>Lasă ora curentă dacă evenimentul are loc acum; altfel pune ora reală (până la ' + pragFaraMotivMin() + ' min în urmă fără motiv).</p>';
   }
+  function ziOraScurt(t) {
+    const d = new Date(t), azi = new Date(acum());
+    const ieri = new Date(acum()); ieri.setDate(ieri.getDate() - 1);
+    const zi = d.toDateString() === azi.toDateString() ? 'azi' : d.toDateString() === ieri.toDateString() ? 'ieri' : fmtData.format(d);
+    return hhmm(t) + ' (' + zi + ')';
+  }
+  /**
+   * null = ora implicită (serverul pune ora exactă); {t} = ora aleasă; {eroare} = oră imposibilă.
+   * Dintre ieri / azi / mâine la ora HH:MM se alege cea mai recentă care nu e în viitor
+   * și nu e înaintea pasului anterior.
+   */
   function timpDinOra(f) {
     const el = f.elements.ora;
     if (!el || !el.value || el.value === el.dataset.implicit) return null;
     const p = el.value.split(':').map(Number);
-    const d = new Date(acum());
-    d.setHours(p[0], p[1], 0, 0);
-    if (d.getTime() > acum() + 60000) d.setDate(d.getDate() - 1);   // ora trecută de miezul nopții
-    return d.getTime();
+    const now = acum();
+    const anc = Number(el.dataset.ancora) || null;
+    const ancMin = anc ? anc - (anc % 60000) : null;       // același minut cu pasul anterior e valid
+    const cand = [-1, 0, 1].map(function (dz) {
+      const d = new Date(now);
+      d.setDate(d.getDate() + dz);
+      d.setHours(p[0], p[1], 0, 0);
+      return d.getTime();
+    });
+    const valide = cand.filter(function (t) { return t <= now + 60000 && (!ancMin || t >= ancMin); });
+    if (!valide.length) {
+      // interpretarea cea mai apropiată de acum decide mesajul: varianta viitoare mai apropiată → „în viitor”
+      const trecut = Math.max.apply(null, cand.filter(function (t) { return t <= now + 60000; }));
+      const viitor = Math.min.apply(null, cand.filter(function (t) { return t > now + 60000; }));
+      if (viitor - now < now - trecut) return { eroare: 'Ora ' + el.value + ' este în viitor.' };
+      return { eroare: 'Ora ' + el.value + ' este înaintea ' + el.dataset.ancoraEt + ' (' + ziOraScurt(anc) + ').' };
+    }
+    let t = Math.max.apply(null, valide);
+    if (anc && t < anc) t = anc;                            // același minut: nu înaintea pasului anterior
+    return { t: t };
   }
   function legaOra(f) {
     const el = f.elements.ora;
     if (!el) return;
     const upd = function () {
-      const t = timpDinOra(f);
-      const peste = t !== null && acum() - t > pragFaraMotivMin() * 60000;
-      f.querySelector('[data-ora-motiv]').hidden = !peste;
+      const r = timpDinOra(f);
       const info = f.querySelector('[data-ora-info]');
-      if (t !== null) info.textContent = 'Ora aleasă: ' + hhmm(t) + ' (acum ' + durata(acum() - t) + ')' + (peste ? ' — peste ' + pragFaraMotivMin() + ' min: motivul e obligatoriu.' : '.');
+      const peste = !!(r && r.t !== undefined && acum() - r.t > pragFaraMotivMin() * 60000);
+      f.querySelector('[data-ora-motiv]').hidden = !peste;
+      info.classList.toggle('eroare', !!(r && r.eroare));
+      if (r && r.eroare) info.textContent = r.eroare;
+      else if (r) info.textContent = 'Ora aleasă: ' + ziOraScurt(r.t) + ', acum ' + durata(acum() - r.t) + (peste ? ' — peste ' + pragFaraMotivMin() + ' min: motivul e obligatoriu.' : '.');
     };
     el.addEventListener('input', upd);
     el.addEventListener('change', upd);
   }
   function citesteOra(f) {
-    const t = timpDinOra(f);
-    if (t === null) return {};
-    if (acum() - t > pragFaraMotivMin() * 60000) {
+    const r = timpDinOra(f);
+    if (r === null) return {};
+    if (r.eroare) throw new Error(r.eroare);
+    if (acum() - r.t > pragFaraMotivMin() * 60000) {
       const motiv = String(f.elements.motivCor.value || '').trim();
       if (!motiv) throw new Error('Ora e cu peste ' + pragFaraMotivMin() + ' min în urmă: completează motivul.');
-      return { t: t, motivCorectie: motiv };
+      return { t: r.t, motivCorectie: motiv };
     }
-    return { t: t };
+    return { t: r.t };
   }
 
   /* ---------- Motive de întârziere: multiple, cu minute și notă ---------- */
@@ -1045,7 +1078,7 @@
       }).join('') + (S.snap.terti || []).filter(function (x) { return (x.status === 'ACCEPTAT' || x.status === 'ACTIV') && !manevraActivaTert(x); }).map(function (x) {
         return '<label class="tert-opt"><input type="' + (tip.nrNave === 1 ? 'radio' : 'checkbox') + '" name="nava" value="T:' + esc(x.id) + '">' +
           '<span><b>TERȚ ' + esc(numeTert(x)) + '</b> <span class="mut">· ' + esc(TERT_ET[x.status]) + '</span></span></label>';
-      }).join('') + '</div>' + blocOra('Ora pornirii (T1)');
+      }).join('') + '</div>' + blocOra('Ora pornirii (T1)', m.t0, 'solicitării (T0)');
     deschideModal('Pornire manevră (T1)', corp, [
       { text: 'Renunță', cls: 'ghost' },
       {
@@ -1066,8 +1099,8 @@
   function modalPas(m, pas) {
     const c = pas === 'T2' ? copilul(m) : null;
     const etichete = {
-      T2: { titlu: 'Acostare (T2)', buton: c ? 'Acostat → pornește manevra legată' : 'Acostat', cls: 'primar', ok: c ? 'Acostat; manevra legată a pornit.' : 'Acostare înregistrată.', ora: 'Ora acostării (T2)', info: 'Pornită la ' + hhmm(m.t1) },
-      T3: { titlu: 'Declarat liber (T3)', buton: 'Declarat liber', cls: 'mov', ok: 'Navă eliberată.', ora: 'Ora anunțului comandantului (T3)', info: 'Acostat la ' + hhmm(m.t2) + ' · timp mort ' + durata(acum() - m.t2) }
+      T2: { titlu: 'Acostare (T2)', buton: c ? 'Acostat → pornește manevra legată' : 'Acostat', cls: 'primar', ok: c ? 'Acostat; manevra legată a pornit.' : 'Acostare înregistrată.', ora: 'Ora acostării (T2)', info: 'Pornită la ' + hhmm(m.t1), ancora: m.t1, ancoraEt: 'pornirii (T1)' },
+      T3: { titlu: 'Declarat liber (T3)', buton: 'Declarat liber', cls: 'mov', ok: 'Navă eliberată.', ora: 'Ora anunțului comandantului (T3)', info: 'Acostat la ' + hhmm(m.t2) + ' · timp mort ' + durata(acum() - m.t2), ancora: m.t2, ancoraEt: 'acostării (T2)' }
     }[pas];
     const cuDurata = pas === 'T3' || !!c;   // manevra se închide aici → se justifică durata
     const durEf = m.t1 ? ((pas === 'T3' ? m.t2 : acum()) - m.t1) : null;
@@ -1075,7 +1108,7 @@
       (cuDurata && durEf !== null ? '<br>Manevrare (T2−T1): <b>' + durata(durEf) + '</b>' + (m.durataEst ? ' · estimat ' + durata(m.durataEst * 60000) +
         (durEf > m.durataEst * 60000 ? ' · <span class="depasire">peste estimat cu ' + durata(durEf - m.durataEst * 60000) + '</span>' : '') : '') : '') +
       (c ? '<br>↳ La aceeași oră pornește automat: <b>' + esc(c.tipText) + ' ' + esc(traseu(c)) + '</b> (fără timp mort)' : '') + '</div>' +
-      blocOra(etichete.ora) + (cuDurata ? blocMotive('DURATA') : '');
+      blocOra(etichete.ora, etichete.ancora, etichete.ancoraEt) + (cuDurata ? blocMotive('DURATA') : '');
     let citesteDurata = null;
     deschideModal(etichete.titlu, corp, [
       { text: 'Renunță', cls: 'ghost' },
@@ -1311,10 +1344,12 @@
       FINAL: { titlu: 'Terț – eliberat', ora: 'Ora eliberării', buton: 'Eliberat', cls: 'mov' },
       ANULAT: { titlu: 'Anulez solicitarea', ora: 'Ora', buton: 'Anulează', cls: 'rosu', motiv: 'De ce renunțăm *' }
     }[pas];
+    const ancoraTert = pas === 'START' ? x.tRaspuns : pas === 'FINAL' ? x.tStart : x.tVerbal;
+    const etAncoraTert = pas === 'START' ? 'confirmării' : pas === 'FINAL' ? 'începerii' : 'cererii';
     const corp = '<div class="info"><b>' + esc(numeTert(x)) + '</b> · cerut la ' + hhmm(x.tVerbal) + '<br>' + esc(x.motivSolicitare) + '</div>' +
       (def.nava ? '<label>Nava trimisă<input name="nava" maxlength="60" value="' + esc(x.nava) + '"></label>' : '') +
       (def.motiv ? '<label>' + esc(def.motiv) + '<input name="motiv" maxlength="300"></label>' : '') +
-      blocOra(def.ora) + (def.motiv && def.motiv.indexOf('*') >= 0 ? LEGENDA : '');
+      blocOra(def.ora, ancoraTert, etAncoraTert) + (def.motiv && def.motiv.indexOf('*') >= 0 ? LEGENDA : '');
     deschideModal(def.titlu, corp, [
       { text: 'Renunță', cls: 'ghost' },
       {
@@ -1735,15 +1770,25 @@
   }
 
   $('btnLogout').addEventListener('click', function () { iesire(); });
-  function deschideMesaje() {
-    if (!S.cfg || !S.snap) { toast('Datele nu s-au încărcat încă.', 'err'); return; }
-    if (!S.cfg.mesaje) { toast('Șabloanele de mesaje lipsesc: rulează Setup în spreadsheet, fă New version la deploy, apoi reîncarcă pagina.', 'err'); return; }
-    modalMesaje();
+  /** Firmele și șabloanele vin printr-o cerere separată, doar pentru dispeceri; eroarea serverului e afișată ca atare. */
+  async function asiguraMesaje() {
+    if (!S.cfg || !S.snap) throw new Error('Datele nu s-au încărcat încă.');
+    if (S.cfg.mesaje && S.cfg.mesaje.sabloane && Object.keys(S.cfg.mesaje.sabloane).length) return;
+    const j = await apiGet({ a: 'mesaje', s: S.s });
+    if (!j.ok) {
+      if (j.cod === 'AUTH') { iesire(j.eroare); throw new Error(j.eroare); }
+      if (/Acțiune necunoscută/.test(j.eroare || '')) throw new Error('Backend-ul rulează o versiune veche: înlocuiește Api.gs, apoi Deploy → Manage deployments → Edit → New version.');
+      throw new Error(j.eroare || 'Firmele și șabloanele nu pot fi citite.');
+    }
+    if (!j.sabloane || !Object.keys(j.sabloane).length) throw new Error('Foaia CFG_Sabloane e goală: rulează ⚓ Manevre Live → Setup în spreadsheet.');
+    S.cfg.mesaje = { firme: j.firme || [], sabloane: j.sabloane };
+  }
+  async function deschideMesaje() {
+    try { await asiguraMesaje(); modalMesaje(); } catch (e) { toast(e.message, 'err'); }
   }
   document.querySelectorAll('#btnMesaje, [data-mesaje]').forEach(function (b) { b.addEventListener('click', deschideMesaje); });
-  $('btnTert').addEventListener('click', function () {
-    if (!S.cfg || !S.cfg.mesaje) { toast('Lista firmelor nu s-a încărcat: reîncarcă pagina.', 'err'); return; }
-    modalTertNou();
+  $('btnTert').addEventListener('click', async function () {
+    try { await asiguraMesaje(); modalTertNou(); } catch (e) { toast(e.message, 'err'); }
   });
 
   $('formLogin').addEventListener('submit', async function (e) {
