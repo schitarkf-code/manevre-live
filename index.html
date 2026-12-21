@@ -9,8 +9,8 @@
   <title>Manevre Live · Port Constanța</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="ml-versiune" content="2026-12-20.2">
-  <link rel="stylesheet" href="app.css?v=2026-12-20.2">
+  <meta name="ml-versiune" content="2026-12-21.1">
+  <link rel="stylesheet" href="app.css?v=2026-12-21.1">
 </head>
 <body>
   <header class="top">
@@ -54,23 +54,20 @@
 
     <section class="bloc">
       <div class="bloc-cap">
-        <h2>Fronturi în așteptare</h2>
+        <h2>Manevre</h2>
+        <span class="nota-cap" id="capManevre"></span>
         <div class="butoane-cap">
           <button class="btn" data-mesaje hidden>✉ Email / WhatsApp</button>
-          <button class="btn primar" id="btnNou" hidden>+ Solicitare nouă</button>
+          <button class="btn primar" id="btnNou" hidden>＋ Manevre</button>
         </div>
       </div>
-      <div class="coloane">
-        <div class="col" data-cat="ACTIV"><h3><span class="pt activ"></span>Active <em id="nACTIV">0</em></h3><div class="lista" id="lACTIV"></div></div>
-        <div class="col" data-cat="PASIV"><h3><span class="pt pasiv"></span>Pasive <small>(orientativ)</small> <em id="nPASIV">0</em></h3><div class="lista" id="lPASIV"></div></div>
-        <div class="col" data-cat="NEPROG"><h3><span class="pt neprog"></span>Neprogramate <em id="nNEPROG">0</em></h3><div class="lista" id="lNEPROG"></div></div>
-      </div>
+      <div class="lista-man" id="listaManevre"></div>
     </section>
 
     <section class="bloc">
       <div class="bloc-cap">
         <h2>Registrul turei curente</h2>
-        <span class="nota-cap">Manevre (nave proprii și terțe) și solicitări către terți · Așteptare = T1−T0 · Manevrare = T2−T1 · Timp mort = T3−T2</span>
+        <span class="nota-cap">Manevre solicitate, așteptările navelor și solicitările către terți · Aștept. front = solicitare→T1 · Execuție = T1→T4</span>
         <div class="butoane-cap">
           <button class="btn" data-mesaje hidden>✉ Email / WhatsApp</button>
           <button class="btn" id="btnTert" hidden>+ Solicitare terț</button>
@@ -102,10 +99,11 @@
         <label>Tura<select name="tura"><option value="">Toate</option><option value="Z">Zi (07–19)</option><option value="N">Noapte (19–07)</option></select></label>
         <label>Împingător<select name="exec"><option value="">Toate</option></select></label>
         <label>Tip manevră<select name="tip"><option value="">Toate</option></select></label>
-        <label>Status<select name="status"><option value="">Toate</option><option value="FINALIZAT">Finalizate</option><option value="ACTIVE">În curs / în așteptare</option><option value="ANULAT">Anulate</option></select></label>
-        <label>Operator<input name="operator" placeholder="conține…"></label>
+        <label>Status<select name="status"><option value="">Toate</option><option value="FINALIZAT">Finalizate</option><option value="ACTIVE">Neîncheiate</option><option value="ANULAT">Anulate</option></select></label>
+        <label>Operator / solicitant<input name="operator" placeholder="conține…"></label>
         <label>Dană / poziție<input name="dana" placeholder="conține…"></label>
         <label>Comandant<input name="comandant" placeholder="conține…"></label>
+        <label class="bifa-simpla"><input type="checkbox" name="asteptari" checked> Include așteptările navelor</label>
         <label class="bifa-simpla"><input type="checkbox" name="terti" checked> Include solicitările către terți</label>
         <label>Dispecer(i) de serviciu (pe raport)<input name="dispecer" maxlength="120"></label>
         <div class="butoane-cap"><button type="button" class="btn" id="btnRegIncarca">↻ Reîncarcă</button><button type="button" class="btn primar" id="btnRegPrint">🖨 Tipărește</button><button type="button" class="btn" id="btnRegCsv">⬇ Export CSV</button></div>
@@ -115,8 +113,12 @@
     <div class="print-cap" id="regCap"></div>
     <section class="kpis" id="regKpi"></section>
     <section class="bloc">
-      <div class="bloc-cap"><h2>Pe împingător</h2><span class="nota-cap">Manevrare = Σ(T2−T1) · Timp mort = Σ(T3−T2) · Ocupare = Σ(T3−T1)</span></div>
+      <div class="bloc-cap"><h2>Pe împingător</h2><span class="nota-cap">Execuție = Σ(T4−T1) · Ocupare = Σ(T4−T0) · Așteptare = timpul liber după T4, până la următorul T0</span></div>
       <div class="tabel-wrap"><table class="tabel" id="regNave"></table></div>
+    </section>
+    <section class="bloc">
+      <div class="bloc-cap"><h2>Așteptări pe motive</h2></div>
+      <div class="tabel-wrap"><table class="tabel" id="regAst"></table></div>
     </section>
     <section class="bloc">
       <div class="bloc-cap"><h2>Registru</h2><span class="nota-cap" id="regNr"></span></div>
@@ -149,7 +151,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=2026-12-20.2"></script>
-  <script src="app.js?v=2026-12-20.2"></script>
+  <script src="config.js?v=2026-12-21.1"></script>
+  <script src="app.js?v=2026-12-21.1"></script>
 </body>
 </html>

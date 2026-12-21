@@ -102,7 +102,8 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) 40px max(16px, env(sa
 .st-IN_MANEVRA { --c: var(--albastru); }
 .st-FORMARE_CONVOI { --c: var(--indigo); }
 .st-MUTARE_MACARA { --c: var(--cyan); }
-.st-TIMP_MORT { --c: var(--mov); }
+.st-ALOCAT { --c: var(--accent); }
+.st-ASTEPTARE { --c: var(--portocaliu); }
 .st-ALIMENTARE { --c: var(--galben); }
 .st-DEFECTIUNE { --c: var(--rosu); }
 .st-VOIAJ_CANAL, .st-NEOPERATIV { --c: var(--gri); }
@@ -112,7 +113,7 @@ main { padding: 16px max(16px, env(safe-area-inset-right)) 40px max(16px, env(sa
 .nava.depasit { box-shadow: 0 0 0 1px var(--rosu) inset; }
 .nava.depasit .bara i { background: var(--rosu); }
 .nava.depasit .cron .t { color: #fca5a5; }
-.nava.st-TIMP_MORT .cron .t { color: var(--mov); }
+.nava.st-ASTEPTARE .cron .t { color: var(--portocaliu); }
 
 /* ---------- Coloane fronturi ---------- */
 .coloane { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -251,6 +252,64 @@ details.sit summary { color: var(--text); font-weight: 600; }
 .comanda textarea { font-family: var(--mono); font-size: 12.5px; line-height: 1.45; }
 .comanda > .btn { justify-self: start; }
 
+/* ---------- Lista de manevre (sub flotă) ---------- */
+.lista-man { display: grid; gap: 6px; }
+.man-rand { display: grid; grid-template-columns: 128px minmax(170px, 1.4fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(130px, 1fr) minmax(250px, 1.5fr) auto; gap: 10px; align-items: center;
+  background: var(--panel); border: 1px solid var(--linie); border-left: 4px solid var(--c, var(--gri)); border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+.man-rand.s-PLANIFICAT { opacity: .72; border-style: dashed; border-left-style: solid; }
+.man-rand .mut { font-size: 12px; }
+.mr-st { display: grid; gap: 3px; justify-items: start; }
+.mr-st .varsta { font-family: var(--mono); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mr-st .varsta.rosu { color: #fca5a5; }
+.mr-act { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.chip-st { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--c, var(--gri)) 22%, transparent); color: var(--c, var(--gri)); white-space: nowrap; }
+.s-PLANIFICAT { --c: var(--gri); } .s-SOLICITAT { --c: var(--galben); } .s-TRANSMIS { --c: var(--accent); }
+.s-IN_CURS { --c: var(--albastru); } .s-CUPLAT { --c: var(--indigo); } .s-IN_TRANSPORT { --c: var(--cyan); }
+.s-FINALIZAT { --c: var(--verde); } .s-ANULAT { --c: var(--rosu); }
+.borne { display: flex; gap: 4px; flex-wrap: wrap; font-family: var(--mono); font-size: 11.5px; }
+.borne span { padding: 2px 5px; border-radius: 5px; border: 1px solid var(--linie); white-space: nowrap; }
+.borne .b-ok { background: rgba(34,197,94,.12); border-color: rgba(34,197,94,.45); color: #bbf7d0; }
+.borne .b-urm { border-color: var(--accent); color: var(--accent); border-style: dashed; }
+.borne .b-gol { color: var(--mut); opacity: .6; }
+.nr-int { font-size: 11px; padding: 1px 5px; border-radius: 5px; background: rgba(245,158,11,.15); color: #fde68a; }
+.sub-act { color: #fde68a; font-size: 12px; }
+.faza { color: var(--accent); font-size: 12px; }
+.motiv-ast { color: #fed7aa; font-size: 13px; }
+.motiv-ast.lipsa { color: #fde68a; font-style: italic; }
+.btn.galben { background: rgba(245,158,11,.15); color: #fde68a; border-color: rgba(245,158,11,.6); }
+.btn.rosu-t { color: #fca5a5; }
+.in-lista { font-style: normal; font-size: 11px; color: #fde68a; margin-left: 6px; }
+.pick-sel { border: 1px solid rgba(56,189,248,.45); border-radius: 10px; padding: 10px 12px; display: grid; gap: 6px; background: rgba(56,189,248,.04); }
+.sel-rand { display: grid; grid-template-columns: 1fr minmax(160px, 240px) 34px; gap: 8px; align-items: center; font-size: 13px; }
+.pick-alt { display: grid; gap: 6px; }
+/* fereastra manevrei */
+.sectiune { border: 1px solid var(--linie); border-radius: 10px; padding: 10px 12px 12px; display: grid; gap: 10px; margin: 0; min-width: 0; }
+.sectiune legend { padding: 0 6px; font-weight: 700; color: var(--text); font-size: 14px; }
+details.sectiune > summary { cursor: pointer; font-weight: 700; color: var(--text); }
+details.sectiune[open] > summary { margin-bottom: 4px; }
+.timp { gap: 3px; }
+.timp-r { display: flex; gap: 6px; align-items: center; }
+.timp-r input { flex: 1; min-width: 0; }
+.timp small.eroare { color: #fca5a5; font-weight: 600; }
+.grid-timpi { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px 14px; }
+table.durate { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.durate td { padding: 4px 6px; border-bottom: 1px solid var(--linie); }
+table.durate td.num { text-align: right; font-family: var(--mono); }
+table.durate tr.tot td { font-weight: 700; }
+table.durate td.rosu { color: #fca5a5; }
+.int-rand { display: grid; grid-template-columns: 1.2fr 110px 1.5fr 34px; gap: 8px; align-items: center; margin-bottom: 6px; }
+.subs ul { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.istoric summary { cursor: pointer; color: var(--mut); font-size: 13px; }
+.istoric ol { margin: 6px 0 0; padding-left: 18px; font-size: 12.5px; display: grid; gap: 3px; max-height: 260px; overflow-y: auto; }
+.detalii { font-size: 13px; }
+.rand-ast td { background: rgba(251,146,60,.07); }
+.eticheta-ast { font-size: 10px; font-weight: 700; letter-spacing: .05em; padding: 2px 6px; border-radius: 4px; background: rgba(251,146,60,.2); color: #fed7aa; }
+td.wrap .rosu, .tabel .rosu { color: #fca5a5; }
+@media (max-width: 1250px) {
+  .man-rand { grid-template-columns: 120px 1.3fr 1fr 1fr; }
+  .mr-ex { grid-column: 2; } .mr-bo { grid-column: 3 / 5; } .mr-act { grid-column: 1 / -1; justify-content: flex-start; }
+}
+
 /* ---------- Tipărire: doar raportul registrului, alb-negru ---------- */
 @media print {
   @page { size: A4 landscape; margin: 10mm; }
@@ -276,8 +335,8 @@ details.sit summary { color: var(--text); font-weight: 600; }
   .tabel th, .tabel td { padding: 3px 4px; border-bottom: 1px solid #bbb; white-space: normal; color: #000 !important; }
   .tabel td.rosu, .tabel td .rosu { color: #000 !important; font-weight: 700; text-decoration: underline; }
   .tabel tr { page-break-inside: avoid; }
-  .rand-tert td { background: #f3f3f3 !important; }
-  .corectat, .eticheta-tert { border: 1px solid #000 !important; background: #fff !important; color: #000 !important; }
+  .rand-tert td, .rand-ast td { background: #f3f3f3 !important; }
+  .corectat, .eticheta-tert, .eticheta-ast { border: 1px solid #000 !important; background: #fff !important; color: #000 !important; }
   .leg, .mut { color: #333 !important; }
 }
 
@@ -338,4 +397,12 @@ details[open] { display: grid; gap: 10px; }
   .motiv-rand [data-m="nota"] { grid-column: 1 / 3; grid-row: 2; }
   .motiv-rand .sterge { grid-column: 3; grid-row: 1; }
   .sit-bara select { flex: 1; max-width: none; }
+  .man-rand { grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  .mr-st, .mr-man { grid-column: auto; }
+  .mr-ex { grid-column: 1; } .mr-bo { grid-column: 1 / -1; }
+  .int-rand { grid-template-columns: 1fr 100px 34px; }
+  .int-rand [data-i="ce"] { grid-column: 1 / 3; grid-row: 2; }
+  .int-rand .sterge { grid-column: 3; grid-row: 1; }
+  .sel-rand { grid-template-columns: 1fr 34px; }
+  .sel-rand select { grid-column: 1; grid-row: 2; }
 }
