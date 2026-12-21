@@ -8,7 +8,7 @@
 
   const C = window.ML_CONFIG || {};
   /** Trebuie să fie identică cu <meta name="ml-versiune"> din index.html și cu ?v= de la fișiere. */
-  const VERSIUNE = '2026-12-21.1';
+  const VERSIUNE = '2026-12-21.2';
   const $ = function (id) { return document.getElementById(id); };
 
   const ST_ET = {
@@ -1652,13 +1652,15 @@
     const plan = m.status === 'PLANIFICAT';
     const corp = '<div class="info"><b>' + esc(m.tipText) + '</b> · ' + esc(traseu(m) || '—') + (m.barje ? ' · ' + esc(m.barje) : '') +
       (m.nave.length && !plan ? '<br>Navele alocate (' + esc(m.nave.map(numeNava).join(', ')) + ') redevin libere.' : '') + '</div>' +
-      '<label>' + (plan ? 'De ce o scoți din listă' : 'Motivul anulării') + ' *<input name="motiv" maxlength="200" required placeholder="' + (plan ? 'ex. nu mai e necesară în tura asta' : 'ex. operatorul a renunțat') + '"></label>' + LEGENDA;
+      (plan
+        ? '<label>Motiv <span class="mut mic">(opțional)</span><input name="motiv" maxlength="200" placeholder="ex. anticipată greșit / s-a făcut altă manevră"></label>'
+        : '<label>Motivul anulării *<input name="motiv" maxlength="200" required placeholder="ex. operatorul a renunțat"></label>' + LEGENDA);
     deschideModal(plan ? 'Scoate din listă' : 'Anulare manevră', corp, [
       { text: 'Renunță', cls: 'ghost' },
       {
         text: plan ? 'Scoate din listă' : 'Anulează manevra', cls: 'rosu', fn: async function (fd) {
           const motiv = String(fd.get('motiv') || '').trim();
-          if (!motiv) throw new Error('Motivul este obligatoriu.');
+          if (!motiv && !plan) throw new Error('Motivul anulării este obligatoriu.');
           await actiune('anuleazaManevra', { id: m.id, motiv: motiv, versiune: m.versiune }, plan ? 'Scoasă din listă.' : 'Manevră anulată.');
           inchideModal();
         }
