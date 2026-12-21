@@ -9,8 +9,8 @@
   <title>Manevre Live · Port Constanța</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
-  <meta name="ml-versiune" content="2026-12-19.6">
-  <link rel="stylesheet" href="app.css?v=2026-12-19.6">
+  <meta name="ml-versiune" content="2026-12-20.2">
+  <link rel="stylesheet" href="app.css?v=2026-12-20.2">
 </head>
 <body>
   <header class="top">
@@ -36,6 +36,7 @@
   </header>
 
   <div id="offline" class="offline" hidden></div>
+  <div id="actualizare" class="actualizare" hidden></div>
 
   <main id="app" hidden>
     <section class="dece" id="dece" aria-live="polite"></section>
@@ -48,6 +49,7 @@
         <span class="nota-cap" id="capFlota"></span>
       </div>
       <div class="flota" id="flota"></div>
+      <div class="linie" id="linie" hidden></div>
     </section>
 
     <section class="bloc">
@@ -103,6 +105,7 @@
         <label>Status<select name="status"><option value="">Toate</option><option value="FINALIZAT">Finalizate</option><option value="ACTIVE">În curs / în așteptare</option><option value="ANULAT">Anulate</option></select></label>
         <label>Operator<input name="operator" placeholder="conține…"></label>
         <label>Dană / poziție<input name="dana" placeholder="conține…"></label>
+        <label>Comandant<input name="comandant" placeholder="conține…"></label>
         <label class="bifa-simpla"><input type="checkbox" name="terti" checked> Include solicitările către terți</label>
         <label>Dispecer(i) de serviciu (pe raport)<input name="dispecer" maxlength="120"></label>
         <div class="butoane-cap"><button type="button" class="btn" id="btnRegIncarca">↻ Reîncarcă</button><button type="button" class="btn primar" id="btnRegPrint">🖨 Tipărește</button><button type="button" class="btn" id="btnRegCsv">⬇ Export CSV</button></div>
@@ -146,7 +149,7 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=2026-12-19.6"></script>
-  <script src="app.js?v=2026-12-19.6"></script>
+  <script src="config.js?v=2026-12-20.2"></script>
+  <script src="app.js?v=2026-12-20.2"></script>
 </body>
 </html>
