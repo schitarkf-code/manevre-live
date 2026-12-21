@@ -10,7 +10,16 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="ml-versiune" content="2026-12-21.2">
-  <link rel="stylesheet" href="app.css?v=2026-12-21.2">
+  <script>
+    /* Adresa fișierelor: ?v=<versiunea din meta>. „Reîncarcă acum” deschide pagina cu ?r=…, iar atunci și fișierele
+       se cer cu o adresă nouă (&r=…), deci nu mai pot veni din cache-ul GitHub Pages dintr-o publicare anterioară. */
+    window.ML_FISIER = function (f) {
+      var v = document.querySelector('meta[name="ml-versiune"]').content;
+      var r = new URLSearchParams(location.search).get('r');
+      return f + '?v=' + encodeURIComponent(v) + (r ? '&r=' + encodeURIComponent(r) : '');
+    };
+    document.write('<link rel="stylesheet" href="' + ML_FISIER('app.css') + '">');
+  </script>
 </head>
 <body>
   <header class="top">
@@ -151,7 +160,6 @@
 
   <div id="toast" class="toast" role="status" hidden></div>
 
-  <script src="config.js?v=2026-12-21.2"></script>
-  <script src="app.js?v=2026-12-21.2"></script>
+  <script>document.write('<script src="' + ML_FISIER('config.js') + '"><\/script><script src="' + ML_FISIER('app.js') + '"><\/script>');</script>
 </body>
 </html>
